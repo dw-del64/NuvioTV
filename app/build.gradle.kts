@@ -539,6 +539,8 @@ dependencies {
 
     // ViewModel
     implementation(libs.lifecycle.viewmodel.compose)
+    implementation(project(":vpn-android"))
+    implementation(project(":vpn-core"))
 
     // Media3 — remaining stock modules from Maven (not forked)
     implementation(libs.media3.exoplayer.hls)

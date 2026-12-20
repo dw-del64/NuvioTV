@@ -1116,6 +1116,12 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    val openedVpnFile by com.nuvio.tv.ui.screens.settings.VpnOpenedFile.pending.collectAsState()
+                    LaunchedEffect(navController, layoutChosen, openedVpnFile) {
+                        if (openedVpnFile == null || !layoutChosen) return@LaunchedEffect
+                        navController.navigate(Screen.Settings.route) { launchSingleTop = true }
+                    }
+
                     LaunchedEffect(navController, layoutChosen, pendingDeepLink) {
                         val url = pendingDeepLink ?: return@LaunchedEffect
                         if (!layoutChosen) return@LaunchedEffect
@@ -1496,6 +1502,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     private fun captureDeepLinkIntent(intent: Intent?) {
+        if (com.nuvio.tv.ui.screens.settings.VpnOpenedFile.offer(this, intent)) return
         val url = intent?.dataString?.trim()?.takeIf(String::isNotBlank) ?: return
         pendingDeepLinkUrl.value = url
     }
