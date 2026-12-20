@@ -275,6 +275,24 @@ class AccountViewModel @Inject constructor(
             activeQrLoginTraceId = traceId
             qrLoginPollAttempt = 0
             qrLoginExchangeInFlight = false
+            if (serverConfiguration.backendUrl.isBlank() || serverConfiguration.publishableKey.isBlank()) {
+                Log.e(TAG, "QR_LOGIN[$traceId] cannot start because server login configuration is missing")
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = context.getString(R.string.account_error_server_configuration_missing),
+                        qrLoginStatus = context.getString(R.string.qr_login_start_failed),
+                        qrLoginCode = null,
+                        qrLoginUserCode = null,
+                        qrLoginUrl = null,
+                        qrLoginVerificationUri = null,
+                        qrLoginNonce = null,
+                        qrLoginBitmap = null,
+                        qrLoginExpiresAtMillis = null
+                    )
+                }
+                return@launch
+            }
             val nonce = generateDeviceNonce()
             Log.d(
                 TAG,
@@ -530,6 +548,11 @@ class AccountViewModel @Inject constructor(
     }
 
     private fun userFriendlyError(e: Throwable): String {
+        if (serverConfiguration.backendUrl.isBlank() || serverConfiguration.publishableKey.isBlank()) {
+            Log.e(TAG, "Authentication is unavailable because server login configuration is missing")
+            return context.getString(R.string.account_error_server_configuration_missing)
+        }
+
         val raw = e.message ?: ""
         val message = raw.lowercase()
         val compactRaw = raw.bodySnippetForLog()

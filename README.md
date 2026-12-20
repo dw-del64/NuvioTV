@@ -27,6 +27,8 @@ cd NuvioTV
 
 Nuvio TV is built with Kotlin, Jetpack Compose, TV Material 3, and Media3. Development requires Android Studio, a JDK, and the Android SDK.
 
+To use account sign-in and QR login, configure `NUVIO_SUPABASE_URL` and `NUVIO_SUPABASE_ANON_KEY` in `local.properties` or `local.dev.properties` with values from a Nuvio server administrator. The example property file contains placeholders only. For a manually triggered GitHub Actions build, provide the configured properties file through the `LOCAL_PROPERTIES_BASE64` or `LOCAL_DEV_PROPERTIES_BASE64` repository secret; the workflow rejects missing or placeholder login settings.
+
 ## License
 
 [GNU General Public License v3.0](./LICENSE)

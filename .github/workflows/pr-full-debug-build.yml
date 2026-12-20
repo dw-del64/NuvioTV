@@ -46,6 +46,40 @@ jobs:
             touch local.dev.properties
           fi
 
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          def load_properties(file_name):
+              file_properties = {}
+              for line in Path(file_name).read_text().splitlines():
+                  stripped = line.strip()
+                  if not stripped or stripped.startswith(("#", "!")) or "=" not in line:
+                      continue
+                  key, value = line.split("=", 1)
+                  file_properties[key.strip()] = value.strip()
+              return file_properties
+
+          local_properties = load_properties("local.properties")
+          dev_properties = load_properties("local.dev.properties")
+
+          missing = []
+          backend_url = dev_properties.get("NUVIO_SUPABASE_URL", "").strip() or local_properties.get("NUVIO_SUPABASE_URL", "").strip()
+          parsed_url = urlparse(backend_url)
+          if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc or "your_supabase" in backend_url.lower():
+              missing.append("NUVIO_SUPABASE_URL")
+          publishable_key = dev_properties.get("NUVIO_SUPABASE_ANON_KEY", "").strip() or local_properties.get("NUVIO_SUPABASE_ANON_KEY", "").strip()
+          if not publishable_key or "your_supabase" in publishable_key.lower():
+              missing.append("NUVIO_SUPABASE_ANON_KEY")
+
+          if missing:
+              for property_name in missing:
+                  print(f"::error::Missing or placeholder {property_name}. Configure it in LOCAL_PROPERTIES_BASE64 or LOCAL_DEV_PROPERTIES_BASE64 before building an installable APK.")
+              raise SystemExit(1)
+          PY
+          fi
+
       - name: Prepare CI signing config
         run: |
           keytool -genkeypair \
