@@ -110,6 +110,46 @@ jobs:
             echo "NUVIO_RELEASE_STORE_PASSWORD=android"
           } >> "$GITHUB_ENV"
 
+      - name: Verify Simkl PIN OAuth
+        env:
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          client_id = os.environ.get("SIMKL_CLIENT_ID", "").strip()
+          if not client_id:
+              from pathlib import Path
+              for line in Path("local.properties").read_text().splitlines():
+                  if line.startswith("SIMKL_CLIENT_ID="):
+                      client_id = line.split("=", 1)[1].strip()
+                      break
+          if not client_id:
+              client_id = "b84edf63a5b1e53052e0b65da18068e962d9b2a0745f88df0be64a59c609e0dc"
+
+          query = urlencode({
+              "client_id": client_id,
+              "app-name": "nuvio",
+              "app-version": "1.2.0-beta.8",
+          })
+          request = Request(
+              "https://api.simkl.com/oauth/pin?" + query,
+              headers={"Accept": "application/json", "User-Agent": "NuvioTV/1.2.0-beta.8"},
+          )
+          with urlopen(request, timeout=20) as response:
+              payload = json.loads(response.read().decode("utf-8"))
+
+          user_code = str(payload.get("user_code") or "").strip()
+          verification_uri = str(payload.get("verification_uri_complete") or payload.get("verification_uri") or "").strip()
+          if payload.get("result") != "OK" or not user_code or not verification_uri:
+              raise SystemExit("Simkl PIN OAuth returned an invalid activation response")
+
+          print("Simkl PIN OAuth activation endpoint is valid")
+          PY
+
       - name: Verify Usenet Android sidecars
         run: |
           python3 -m unittest discover -s tests -p 'usenet_prebuilts_test.py'
