@@ -1043,6 +1043,8 @@ fun MetaDetailsScreen(
                     episodeImdbRatings = uiState.episodeImdbRatings,
                     isEpisodeRatingsLoading = uiState.isEpisodeRatingsLoading,
                     episodeRatingsError = uiState.episodeRatingsError,
+                    parentalGuide = uiState.parentalGuide,
+                    parentalGuidePending = uiState.parentalGuidePending,
                     mdbListRatings = uiState.mdbListRatings,
                     mdbListRatingOrder = uiState.mdbListRatingOrder,
                     isMdbListRatingsActive = uiState.isMdbListRatingsActive,
@@ -1395,6 +1397,8 @@ private fun MetaDetailsContent(
     episodeImdbRatings: Map<Pair<Int, Int>, Double>,
     isEpisodeRatingsLoading: Boolean,
     episodeRatingsError: String?,
+    parentalGuide: List<com.nuvio.tv.data.repository.ParentalGuideEntry>,
+    parentalGuidePending: Boolean,
     mdbListRatings: MDBListRatings?,
     mdbListRatingOrder: List<String> = com.nuvio.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER,
     isMdbListRatingsActive: Boolean,
@@ -2267,16 +2271,19 @@ private fun MetaDetailsContent(
     val visiblePeopleTabItems = if (shouldSplitCollection) peopleTabItems.filterNot { it.tab == PeopleSectionTab.COLLECTION } else peopleTabItems
     val hasVisiblePeopleSection = visiblePeopleTabItems.isNotEmpty()
     val hasVisiblePeopleTabs = visiblePeopleTabItems.size > 1
+    val showParentalGuide = parentalGuide.isNotEmpty() || parentalGuidePending
     val commentsItemIndex = remember(
         isSeries,
         seasons,
         hasVisiblePeopleSection,
-        hasVisiblePeopleTabs
+        hasVisiblePeopleTabs,
+        showParentalGuide
     ) {
         var index = 1
         if (isSeries && seasons.isNotEmpty()) {
             index += 2
         }
+        if (showParentalGuide) index += 1
         if (hasVisiblePeopleSection) {
             if (hasVisiblePeopleTabs) index += 1
             index += 1
@@ -3112,6 +3119,12 @@ private fun MetaDetailsContent(
                             )
                         }
                     }
+            }
+        }
+
+        if (showParentalGuide) {
+            item(key = "parental_guide", contentType = "parental_guide") {
+                ParentalGuideSlot(entries = parentalGuide)
             }
         }
 

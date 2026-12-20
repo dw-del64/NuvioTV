@@ -20,6 +20,8 @@ import com.nuvio.tv.data.local.TmdbSettingsDataStore
 import com.nuvio.tv.data.repository.AddonEpisodeAirDate
 import com.nuvio.tv.data.repository.ImdbEpisodeRatingsRepository
 import com.nuvio.tv.data.repository.MDBListRepository
+import com.nuvio.tv.data.repository.ParentalGuideRepository
+import com.nuvio.tv.data.repository.rankedEntries
 import com.nuvio.tv.data.repository.TraktCommentsService
 import com.nuvio.tv.data.repository.TraktRelatedService
 import com.nuvio.tv.data.repository.parseContentIds
@@ -136,6 +138,7 @@ class MetaDetailsViewModel @Inject constructor(
     private val episodeShuffleStore: com.nuvio.tv.data.local.EpisodeShuffleStore,
     private val episodeShuffle: com.nuvio.tv.domain.model.EpisodeShuffle,
     private val playerSettingsDataStore: PlayerSettingsDataStore,
+    private val parentalGuideRepository: ParentalGuideRepository,
     private val profileManager: ProfileManager,
     private val metaDetailsSessionState: MetaDetailsSessionState,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
@@ -175,6 +178,8 @@ class MetaDetailsViewModel @Inject constructor(
 
     val lastFocusedEpisodeIdBySeason = mutableMapOf<Int, String>()
     private var episodeRatingsJob: Job? = null
+    private var parentalGuideJob: Job? = null
+    private var parentalGuideImdbId: String? = null
     private var nextToWatchJob: Job? = null
     private var commentsJob: Job? = null
     private var commentsLoadMoreJob: Job? = null
@@ -1149,6 +1154,8 @@ class MetaDetailsViewModel @Inject constructor(
             cachedMdbListRatings = cachedMdbListRatings
         )
 
+        loadParentalGuide(enriched)
+
         val contentId = _effectiveContentId.value
 
         // Ratings don't depend on watch progress, so start them before the remote
@@ -1182,6 +1189,21 @@ class MetaDetailsViewModel @Inject constructor(
         val watchedEpisodes = watchedDeferred.await()
         val precomputedNextToWatch = computeNextToWatch(enriched, progressMap, watchedEpisodes)
         updateNextToWatch(precomputedNextToWatch)
+    }
+
+    private suspend fun loadParentalGuide(meta: Meta) {
+        val imdbId = meta.id.split(":").firstOrNull()?.takeIf { it.startsWith("tt") }
+            ?: meta.imdbId?.takeIf { it.startsWith("tt") }
+        if (imdbId != null && imdbId == parentalGuideImdbId) return
+        parentalGuideJob?.cancel()
+        parentalGuideImdbId = imdbId
+        val enabled = imdbId != null && playerSettingsDataStore.playerSettings.first().parentalGuideEnabled
+        _uiState.update { it.copy(parentalGuide = emptyList(), parentalGuidePending = enabled) }
+        if (!enabled) return
+        parentalGuideJob = viewModelScope.launch {
+            val entries = parentalGuideRepository.getParentalGuide(imdbId!!)?.rankedEntries().orEmpty()
+            _uiState.update { it.copy(parentalGuide = entries, parentalGuidePending = false) }
+        }
     }
 
     private fun NextToWatch.resolveForMeta(meta: Meta): NextToWatch? {
