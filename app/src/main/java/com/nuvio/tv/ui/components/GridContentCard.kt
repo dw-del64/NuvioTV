@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +73,7 @@ fun GridContentCard(
     imageCrossfade: Boolean = true,
     isWatched: Boolean = false,
     isInLibrary: Boolean? = null,
+    userRating: Int? = null,
     focusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
@@ -378,6 +381,27 @@ fun GridContentCard(
                         .then(if (globalLandscape) Modifier.fillMaxWidth() else Modifier.width(posterCardStyle.width))
                         .padding(top = 2.dp, start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs)
                 )
+            }
+            userRating?.let { rating ->
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.padding(top = 2.dp, start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.tv.material3.Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = NuvioTheme.colors.Warning,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.rating_rated, rating.toString()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NuvioTheme.colors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
             }
         }
     }

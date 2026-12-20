@@ -19,11 +19,14 @@ import com.nuvio.tv.core.debrid.DebridProviders
 import com.nuvio.tv.core.debrid.supports
 import com.nuvio.tv.core.tracking.TrackingListManagementCapabilities
 import com.nuvio.tv.core.tracking.TrackingLibraryProviderRegistry
+import com.nuvio.tv.core.tracking.TrackingExternalIds
+import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.core.tracking.providerId
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.data.local.DebridSettingsDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.LibraryPreferences
+import com.nuvio.tv.data.local.UserRatingsDataStore
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
 import com.nuvio.tv.domain.model.AuthState
@@ -169,6 +172,7 @@ class LibraryViewModel @Inject constructor(
     private val debridSettingsDataStore: DebridSettingsDataStore,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
     private val libraryPreferences: LibraryPreferences,
+    private val userRatingsDataStore: UserRatingsDataStore,
     private val authManager: AuthManager,
     private val trackingProviderRegistry: TrackingLibraryProviderRegistry,
     private val watchProgressRepository: com.nuvio.tv.domain.repository.WatchProgressRepository,
@@ -184,6 +188,8 @@ class LibraryViewModel @Inject constructor(
     private val _watchedMovieIds = MutableStateFlow<Set<String>>(emptySet())
     val watchedMovieIds: StateFlow<Set<String>> = _watchedMovieIds.asStateFlow()
     val watchedSeriesIds: StateFlow<Set<String>> = watchedSeriesStateHolder.fullyWatchedSeriesIds
+    private val _userRatings = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val userRatings: StateFlow<Map<String, Int>> = _userRatings.asStateFlow()
 
     private class ListManagementContext(val profileId: Int, val source: LibrarySourceMode)
     private var listManagementContext: ListManagementContext? = null
@@ -203,6 +209,9 @@ class LibraryViewModel @Inject constructor(
             }
         }
         observeCloudLibrarySettings()
+        viewModelScope.launch {
+            userRatingsDataStore.observeAll().collect { _userRatings.value = it }
+        }
         viewModelScope.launch {
             watchProgressRepository.observeWatchedMovieIds()
                 .collect { ids ->
@@ -232,6 +241,23 @@ class LibraryViewModel @Inject constructor(
                     }
                 }
         }
+    }
+
+    fun userRatingFor(item: LibraryEntry, ratings: Map<String, Int>): Int? {
+        val reference = buildTrackingMediaReference(
+            contentType = item.mediaCategory ?: item.type,
+            parentMetaId = item.id,
+            title = item.name,
+            releaseInfo = item.releaseInfo
+        )
+        val ids = reference.ids.mergeMissing(
+            TrackingExternalIds(
+                imdb = item.imdbId,
+                tmdb = item.tmdbId?.toLong(),
+                simkl = item.simklId
+            )
+        )
+        return ratings[reference.copy(ids = ids).stableKey]
     }
 
     private val metaPrefetchedIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()

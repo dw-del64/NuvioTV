@@ -70,6 +70,22 @@ class SearchPresentationRulesTest {
         assertEquals(current, selected)
     }
 
+    @Test
+    fun `category options and results combine matching catalogs across services`() {
+        val crimeMovie = discoverCatalog("crime-movie", "movie", listOf("Crime"))
+        val dramaMovie = discoverCatalog("drama-movie", "movie", listOf("Drama"))
+        val crimeSeries = discoverCatalog("crime-series", "series", listOf("Crime"))
+
+        assertEquals(
+            listOf("Crime", "Drama"),
+            discoverGenresForType(listOf(crimeMovie, dramaMovie, crimeSeries), "movie")
+        )
+        assertEquals(
+            listOf(crimeMovie, crimeSeries),
+            discoverCatalogsForGenre(listOf(crimeMovie, dramaMovie, crimeSeries), "movie", "crime")
+        )
+    }
+
     private fun discoverCatalog(key: String, type: String) = DiscoverCatalog(
         key = key,
         addonId = "addon",
@@ -82,4 +98,7 @@ class SearchPresentationRulesTest {
         supportsSkip = false,
         skipStep = 100
     )
+
+    private fun discoverCatalog(key: String, type: String, genres: List<String>) =
+        discoverCatalog(key, type).copy(genres = genres)
 }

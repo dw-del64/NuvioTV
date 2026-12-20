@@ -26,6 +26,13 @@
     <string name="vpn_allow_lan">Allow LAN access</string>
     <string name="vpn_allow_lan_detail">Connect directly to local IP addresses on this device’s Wi-Fi or Ethernet network, such as 192.168.1.20. Internet streams follow your VPN setting.</string>
     <string name="vpn_allow_lan_failed">Could not save the LAN access setting. Try again.</string>
+    <string name="vpn_dns_title">Custom DNS server</string>
+    <string name="vpn_dns_detail">Use this numeric IPv4 or IPv6 DNS server instead of the one in the VPN profile. Leave blank to use the profile setting.</string>
+    <string name="vpn_dns_default">VPN profile DNS</string>
+    <string name="vpn_dns_saved">Custom DNS setting saved.</string>
+    <string name="vpn_dns_failed">Could not save this DNS server. Enter a valid IPv4 or IPv6 address and check the VPN profile routes.</string>
+    <string name="vpn_dns_input_hint">DNS server IP address</string>
+    <string name="vpn_dns_profile_default">Use VPN profile DNS</string>
     <string name="vpn_scope_off_detail">Keep VPN protection off</string>
     <string name="vpn_scope_http_detail">Protect HTTP playback, playlist updates and guide updates. HTTPS uses the normal connection.</string>
     <string name="vpn_scope_app_detail">Protect internet traffic from this app, including HTTPS</string>

@@ -81,7 +81,6 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tracking.TrackingMediaReference
-import com.nuvio.tv.core.tracking.TrackingRatingState
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.ImdbRatingSourceLabel
@@ -145,7 +144,7 @@ internal fun EpisodeOptionsOverlay(
     val detailsFocusRequester = remember { FocusRequester() }
     val detailsScrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
-    val ratingState = ratingMedia?.let { rememberRatingState(it).value } ?: TrackingRatingState()
+    val ratingState = ratingMedia?.let { rememberRatingState(it).value } ?: UserRatingState()
     var showRating by remember(episode.id) { mutableStateOf(false) }
     var ratingVisited by remember(episode.id) { mutableStateOf(false) }
     val ratingFocusRequester = remember { FocusRequester() }
@@ -269,7 +268,7 @@ internal fun EpisodeOptionsOverlay(
             add(
                 EpisodeOverlayAction(
                     label = if (rated != null) {
-                        stringResource(R.string.rating_rated, formatRating(rated))
+                        stringResource(R.string.rating_rated, rated.toString())
                     } else {
                         stringResource(R.string.rating_rate_episode)
                     },

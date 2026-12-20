@@ -160,6 +160,7 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsState()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsState()
+    val userRatings by viewModel.userRatings.collectAsState()
     val activityContext = LocalContext.current
     val scope = rememberCoroutineScope()
     var showDeleteConfirm by remember(uiState.showManageDialog) { mutableStateOf(false) }
@@ -501,6 +502,7 @@ fun LibraryScreen(
                     posterCardStyle = posterCardStyle,
                     isWatched = if (isSeries) item.id in watchedSeriesIds else item.id in watchedMovieIds,
                     isInLibrary = false,
+                    userRating = viewModel.userRatingFor(item, userRatings),
                     focusRequester = posterFocusRequesters.getOrPut(focusKey) { FocusRequester() },
                     showLabel = true,
                     onFocused = {

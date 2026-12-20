@@ -503,9 +503,9 @@
     <string name="settings_playback">Playback</string>
     <string name="settings_trakt_subtitle">Open Trakt connection screen</string>
     <string name="settings_tracking_title">Tracking</string>
-    <string name="settings_tracking_description">Connect tracking providers and choose which one powers your Library and Continue Watching.</string>
-    <string name="tracking_accounts_title">Accounts</string>
-    <string name="tracking_accounts_subtitle">Connect and manage tracking services</string>
+    <string name="settings_tracking_description">Connect Simkl and configure your tracking and Library preferences.</string>
+    <string name="tracking_accounts_title">Simkl account</string>
+    <string name="tracking_accounts_subtitle">Connect and manage your Simkl account</string>
     <string name="tracking_sources_title">Sources</string>
     <string name="tracking_sources_subtitle">Choose where Nuvio reads your library and watch progress. Playback scrobbles to every connected service.</string>
     <string name="tracking_trakt_features_title">Trakt features</string>
@@ -1137,9 +1137,9 @@
     <string name="layout_classic_focus_gradient_sub">Blend artwork colors into the right side of Classic home.</string>
     <string name="layout_show_hero">Show Hero Section</string>
     <string name="layout_show_hero_sub">Display hero carousel at top of home.</string>
-    <string name="layout_show_discover">Show/Hide Discover</string>
-    <string name="layout_show_discover_sub">Adds a Discover section for browsing.</string>
-    <string name="layout_discover_location_action">Discover Location</string>
+    <string name="layout_show_discover">Show/Hide Categories</string>
+    <string name="layout_show_discover_sub">Browse categories across your installed services.</string>
+    <string name="layout_discover_location_action">Categories Location</string>
     <string name="layout_discover_location_dialog_title">Discover Location</string>
     <string name="layout_discover_location_in_search">Show in Search</string>
     <string name="layout_discover_location_in_search_desc">Discover appears inside the Search tab.</string>
@@ -1154,6 +1154,8 @@
     <string name="layout_catalog_type_sub">Show type suffix next to catalog name (Movie/Series).</string>
     <string name="layout_hide_unreleased">Hide Unreleased Content</string>
     <string name="layout_hide_unreleased_sub">Hide movies and shows that haven\'t been released yet.</string>
+    <string name="layout_hide_watched">Hide watched titles</string>
+    <string name="layout_hide_watched_sub">Hide fully watched movies and series from Home and Categories.</string>
     <string name="layout_section_detail">Detail Page</string>
     <string name="layout_section_detail_desc">Settings for the detail and episode screens.</string>
     <string name="layout_overall_ratings">Overall Ratings</string>
@@ -2591,14 +2593,20 @@
     <string name="ratings_season_summary">Season %1$d - %2$d episodes</string>
 
     <!-- SearchDiscoverSection -->
-    <string name="discover_title">Discover</string>
+    <string name="discover_title">Categories</string>
     <string name="discover_load_more">Load more</string>
     <string name="discover_loading">Loading...</string>
     <string name="discover_filter_type">Type</string>
     <string name="discover_filter_catalog">Catalog</string>
-    <string name="discover_filter_genre">Genre</string>
+    <string name="discover_filter_genre">Category</string>
     <string name="discover_select_catalog">Select</string>
-    <string name="discover_genre_default">Default</string>
+    <string name="discover_genre_default">All categories</string>
+    <string name="discover_catalogs_count">%1$d catalogs across %2$d services</string>
+    <string name="discover_partial_error">%1$d catalog sources could not be loaded.</string>
+    <string name="discover_error_title">Couldn’t load categories</string>
+    <string name="discover_load_failed">Could not load category sources. Check your connection and try again.</string>
+    <string name="discover_empty_no_category_sources_title">No sources for this category</string>
+    <string name="discover_empty_no_category_sources_subtitle">Choose another type or category.</string>
     <string name="discover_empty_no_catalog_title">Select a catalog</string>
     <string name="discover_empty_no_catalog_subtitle">Choose a discover catalog to browse</string>
     <string name="discover_empty_no_content_title">No content found</string>
@@ -2618,7 +2626,8 @@
 
     <!-- SidebarNavigation / MainActivity -->
     <string name="nav_home">Home</string>
-    <string name="nav_discover">Discover</string>
+    <string name="nav_discover">Categories</string>
+    <string name="nav_clips">Clips / Trailers</string>
     <string name="nav_search">Search</string>
     <string name="nav_library">Library</string>
     <string name="nav_calendar">Calendar</string>
@@ -2626,6 +2635,13 @@
     <string name="nav_movies">Movies</string>
     <string name="nav_series">Series</string>
     <string name="nav_settings">Settings</string>
+    <string name="clips_trailers_now_playing">Now playing from your unwatched titles</string>
+    <string name="clips_open_title">Open title</string>
+    <string name="clips_next_trailer">Next trailer</string>
+    <string name="clips_no_unwatched_title">No unwatched titles found</string>
+    <string name="clips_no_unwatched_subtitle">Add catalogs or mark titles unwatched to see trailers here.</string>
+    <string name="clips_no_trailers_title">No trailers found</string>
+    <string name="clips_no_trailers_subtitle">Available trailers from unwatched catalog titles will play here automatically.</string>
     <string name="action_select">Select</string>
     <string name="settings_rounded_ui">Rounded UI</string>
     <string name="cd_expand_sidebar">Expand sidebar</string>
@@ -2664,8 +2680,8 @@
     <!-- Sync screens -->
 
     <!-- Search -->
-    <string name="discover_disabled_title">Discover is disabled</string>
-    <string name="discover_disabled_subtitle">Enable Discover in Layout settings</string>
+    <string name="discover_disabled_title">Categories are disabled</string>
+    <string name="discover_disabled_subtitle">Enable Categories in Layout settings</string>
 
     <!-- Library -->
 
@@ -3227,6 +3243,7 @@
     <string name="simkl_sync_info_docs">Read the Simkl sync guide</string>
     <string name="error_open_browser_failed">Failed to open browser</string>
     <string name="simkl_missing_credentials">Missing SIMKL_CLIENT_ID</string>
+    <string name="simkl_invalid_client_id">This build has an invalid Simkl app ID. Configure SIMKL_CLIENT_ID for the build.</string>
     <string name="simkl_status_enter_code">Enter the code on Simkl to finish connecting</string>
     <string name="simkl_status_waiting">Waiting for Simkl approval…</string>
     <string name="simkl_status_connected">Connected to Simkl</string>

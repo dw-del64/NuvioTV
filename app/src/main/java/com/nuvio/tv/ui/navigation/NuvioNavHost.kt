@@ -46,6 +46,7 @@ import com.nuvio.tv.ui.screens.LayoutSelectionScreen
 import com.nuvio.tv.ui.screens.detail.MetaDetailsScreen
 import com.nuvio.tv.ui.screens.downloads.DownloadsScreen
 import com.nuvio.tv.ui.screens.home.HomeScreen
+import com.nuvio.tv.ui.screens.home.ClipsScreen
 import com.nuvio.tv.ui.screens.addon.AddonManagerScreen
 import com.nuvio.tv.ui.screens.addon.CatalogOrderScreen
 import com.nuvio.tv.ui.screens.calendar.CalendarScreen
@@ -54,8 +55,6 @@ import com.nuvio.tv.ui.screens.player.PlayerExitReason
 import com.nuvio.tv.ui.screens.player.PlayerScreen
 import com.nuvio.tv.ui.screens.player.PostPlayRecommendation
 import com.nuvio.tv.ui.screens.player.playerBackOpensCurrentEpisodeStreams
-import com.nuvio.tv.ui.screens.party.PartyScreen
-import com.nuvio.tv.ui.screens.plugin.PluginScreen
 import com.nuvio.tv.ui.screens.search.DiscoverScreen
 import com.nuvio.tv.ui.screens.search.SearchScreen
 import com.nuvio.tv.ui.screens.settings.AboutScreen
@@ -1376,6 +1375,20 @@ private fun PlaybackNavHost(
             )
         }
 
+        rootComposable(Screen.Clips.route) {
+            ClipsScreen(
+                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
+                    navController.navigate(
+                        Screen.Detail.createRoute(
+                            itemId = itemId,
+                            itemType = itemType,
+                            addonBaseUrl = addonBaseUrl
+                        )
+                    )
+                }
+            )
+        }
+
         rootComposable(Screen.Calendar.route) {
             CalendarScreen(
                 showBuiltInHeader = !hideBuiltInHeaders,
@@ -1452,7 +1465,6 @@ private fun PlaybackNavHost(
             SettingsScreen(
                 showBuiltInHeader = !hideBuiltInHeaders,
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
-                onNavigateToPlugins = { navController.navigate(Screen.Plugins.route) },
                 onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
                 onNavigateToCollections = { navController.navigate(Screen.Collections.route) },
                 onNavigateToAuthQrSignIn = { navController.navigate(Screen.AuthQrSignIn.route) },
@@ -1463,23 +1475,6 @@ private fun PlaybackNavHost(
                 onNavigateToLicensesAttributions = {
                     navController.navigate(Screen.LicensesAttributions.route)
                 },
-                onNavigateToWatchParty = { navController.navigate(Screen.WatchParty.createRoute()) }
-            )
-        }
-
-        composable(
-            route = Screen.WatchParty.route,
-            arguments = listOf(
-                navArgument("code") {
-                    type = NavType.StringType
-                    defaultValue = ""
-                }
-            )
-        ) { backStackEntry ->
-            PartyScreen(
-                initialCode = backStackEntry.arguments?.getString("code").orEmpty(),
-                onBackPress = { navController.popBackStack() },
-                onWatch = ::openPartyMedia
             )
         }
 
@@ -1592,14 +1587,6 @@ private fun PlaybackNavHost(
                 },
                 onBack = { navController.popBackStack() }
             )
-        }
-
-        if (AppFeaturePolicy.pluginsEnabled) {
-            composable(Screen.Plugins.route) {
-                PluginScreen(
-                    onBackPress = { navController.popBackStack() }
-                )
-            }
         }
 
         composable(Screen.Account.route) {

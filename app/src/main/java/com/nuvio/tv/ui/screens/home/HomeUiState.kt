@@ -65,6 +65,7 @@ data class HomeUiState(
     val posterListPickerRemovalConfirmations: List<TrackingMembershipRemovalConfirmation> = emptyList(),
     val gridItems: List<GridItem> = emptyList(),
     val hideUnreleasedContent: Boolean = false,
+    val hideWatchedContent: Boolean = false,
     val showFullReleaseDate: Boolean = true,
     val blurUnwatchedEpisodes: Boolean = false,
     val useEpisodeThumbnailsInCw: Boolean = true,
@@ -283,4 +284,22 @@ internal fun ContinueWatchingItem.toCompletedProgress(
 
 fun homeItemStatusKey(itemId: String, itemType: String): String {
     return "${itemType.lowercase()}|$itemId"
+}
+
+internal fun HomeUiState.withWatchedContentFiltered(): HomeUiState {
+    if (!hideWatchedContent) return this
+    fun com.nuvio.tv.domain.model.CatalogRow.withoutWatchedItems() =
+        copy(items = items.filterNot { item ->
+            movieWatchedStatus[homeItemStatusKey(item.id, item.apiType)] == true
+        })
+
+    return copy(
+        catalogRows = catalogRows.map { it.withoutWatchedItems() },
+        homeRows = homeRows.map { row ->
+            if (row is HomeRow.Catalog) HomeRow.Catalog(row.row.withoutWatchedItems()) else row
+        },
+        heroItems = heroItems.filterNot { item ->
+            movieWatchedStatus[homeItemStatusKey(item.id, item.apiType)] == true
+        }
+    )
 }

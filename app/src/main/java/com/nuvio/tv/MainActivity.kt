@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1146,9 +1147,11 @@ open class MainActivity : ComponentActivity() {
                             }
                             is AppDeepLink.Party -> {
                                 pendingDeepLinkUrl.value = null
-                                navController.navigate(Screen.WatchParty.createRoute(deepLink.code)) {
-                                    launchSingleTop = true
-                                }
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.party_unavailable),
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                             is AppDeepLink.AddonInstall -> {
                                 navController.navigate(Screen.AddonManager.route) {
@@ -1205,6 +1208,7 @@ open class MainActivity : ComponentActivity() {
                             if (MenuFeatureState.LIBRARY in menuFeatures.enabled) add(Screen.Library.route)
                             if (MenuFeatureState.DISCOVER in menuFeatures.enabled &&
                                 discoverLocation != DiscoverLocation.OFF) add(Screen.Discover.route)
+                            add(Screen.Clips.route)
                             if (MenuFeatureState.DOWNLOADS in menuFeatures.enabled) add(Screen.Downloads.route)
                             add(Screen.Settings.route)
                         }
@@ -1215,6 +1219,7 @@ open class MainActivity : ComponentActivity() {
                     val strNavSearch = stringResource(R.string.nav_search)
                     val strNavLibrary = stringResource(R.string.nav_library)
                     val strNavDownloads = stringResource(R.string.nav_downloads)
+                    val strNavClips = stringResource(R.string.nav_clips)
                     val strNavSettings = stringResource(R.string.nav_settings)
                     val drawerItems = remember(
                         strNavHome,
@@ -1222,6 +1227,7 @@ open class MainActivity : ComponentActivity() {
                         strNavSearch,
                         strNavLibrary,
                         strNavDownloads,
+                        strNavClips,
                         strNavSettings,
                         menuFeatures,
                         discoverLocation,
@@ -1238,6 +1244,7 @@ open class MainActivity : ComponentActivity() {
                                 if (id == MenuFeatureState.DISCOVER && discoverLocation == DiscoverLocation.OFF) return@forEach
                                 pages[id]?.let(::add)
                             }
+                            add(DrawerItem(Screen.Clips.route, strNavClips, icon = Icons.Default.PlayCircle))
                             add(DrawerItem(Screen.Settings.route, strNavSettings, iconRes = R.raw.sidebar_settings))
                         }
                     }

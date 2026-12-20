@@ -608,10 +608,7 @@ fun MetaDetailsScreen(
     LaunchedEffect(ratingViewModel) {
         ratingViewModel.results.collect { result ->
             val message = when {
-                !result.saved -> ratingContext.getString(
-                    R.string.rating_failed,
-                    result.provider?.let { ratingContext.getString(trackingProviderNameRes(it)) }.orEmpty()
-                )
+                !result.saved -> ratingContext.getString(R.string.rating_save_failed)
                 result.removed -> ratingContext.getString(R.string.rating_removed)
                 else -> ratingContext.getString(R.string.rating_saved)
             }

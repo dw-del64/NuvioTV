@@ -50,8 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.nuvio.tv.ui.components.AutoResizeText
+import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.BrandWordmark
 import com.nuvio.tv.ui.components.ProfileAvatarCircle
 import com.nuvio.tv.ui.theme.NuvioComponents
@@ -367,9 +368,12 @@ private fun SidebarNavigationItem(
         }
         Spacer(modifier = Modifier.width(SidebarContentGap))
 
-        AutoResizeText(
+        Text(
             text = label,
             color = contentColor,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
                 .graphicsLayer { alpha = labelAlpha }

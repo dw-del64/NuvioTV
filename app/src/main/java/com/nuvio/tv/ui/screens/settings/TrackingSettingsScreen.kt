@@ -569,9 +569,7 @@ internal fun TrackingSettingsOverview(
     onRatingsClick: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
-    val traktPresentation = traktConnectionPresentation(traktState)
     val simklPresentation = simklConnectionPresentation(simklState)
-    val mdbListPresentation = mdbListConnectionPresentation(mdbListState)
     val traktConnected = traktState.mode == TraktConnectionMode.CONNECTED
     val traktProgressActive = trackingState.watchProgressSource == WatchProgressSource.TRAKT
 
@@ -598,18 +596,6 @@ internal fun TrackingSettingsOverview(
                         subtitle = stringResource(R.string.tracking_accounts_subtitle)
                     ) {
                         SettingsActionRow(
-                            title = stringResource(R.string.trakt_name),
-                            subtitle = traktPresentation.subtitle,
-                            value = traktPresentation.value,
-                            valueColor = traktPresentation.color,
-                            leadingRawIconRes = R.raw.trakt_tv_favicon,
-                            leadingArtworkSize = 40.dp,
-                            onClick = onTraktClick,
-                            modifier = Modifier
-                                .focusRequester(traktFocusRequester)
-                                .testTag(TrackingSettingsTestTags.TRAKT_PROVIDER)
-                        )
-                        SettingsActionRow(
                             title = stringResource(R.string.simkl_name),
                             subtitle = simklPresentation.subtitle,
                             value = simklPresentation.value,
@@ -620,18 +606,6 @@ internal fun TrackingSettingsOverview(
                             modifier = Modifier
                                 .focusRequester(simklFocusRequester)
                                 .testTag(TrackingSettingsTestTags.SIMKL_PROVIDER)
-                        )
-                        SettingsActionRow(
-                            title = stringResource(R.string.mdblist_name),
-                            subtitle = mdbListPresentation.subtitle,
-                            value = mdbListPresentation.value,
-                            valueColor = mdbListPresentation.color,
-                            leadingRawIconRes = R.raw.mdblist_logo,
-                            leadingArtworkSize = 40.dp,
-                            onClick = onMdbListClick,
-                            modifier = Modifier
-                                .focusRequester(mdbListFocusRequester)
-                                .testTag(TrackingSettingsTestTags.MDBLIST_PROVIDER)
                         )
                     }
                 }

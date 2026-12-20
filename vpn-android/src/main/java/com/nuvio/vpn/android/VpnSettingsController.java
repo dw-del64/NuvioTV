@@ -47,16 +47,22 @@ public final class VpnSettingsController {
         /** Result of the last action, already worded for the person. Null when there is none. */
         public final String notice;
         public final boolean noticeIsError;
+        public final String dnsServer;
         /** Set after importing an OpenVPN profile that still needs its service login. */
         public final String askCredentialsFor;
         State(boolean busy, boolean loaded, boolean shared, boolean allowLan, int mode, List<Profile> profiles,
               String notice, boolean noticeIsError, String askCredentialsFor) {
+            this(busy, loaded, shared, allowLan, mode, profiles, notice, noticeIsError, askCredentialsFor, "");
+        }
+        State(boolean busy, boolean loaded, boolean shared, boolean allowLan, int mode, List<Profile> profiles,
+              String notice, boolean noticeIsError, String askCredentialsFor, String dnsServer) {
             this.busy = busy; this.loaded = loaded; this.shared = shared; this.mode = mode;
             this.allowLan = allowLan; this.profiles = profiles; this.notice = notice; this.noticeIsError = noticeIsError;
-            this.askCredentialsFor = askCredentialsFor;
+            this.askCredentialsFor = askCredentialsFor; this.dnsServer = dnsServer;
         }
         State with(boolean busyValue) {
-            return new State(busyValue, loaded, shared, allowLan, mode, profiles, notice, noticeIsError, askCredentialsFor);
+            return new State(busyValue, loaded, shared, allowLan, mode, profiles, notice, noticeIsError,
+                    askCredentialsFor, dnsServer);
         }
     }
 
@@ -169,11 +175,28 @@ public final class VpnSettingsController {
                 if (!available) failed = false;
                 if (shown != null && reason != null) shown = shown + "\n\n" + app.getString(R.string.vpn_profiles_import_reason, reason);
                 publish(new State(false, true, shared, VpnLanAccess.enabled(app), modeCode(savedMode), Collections.unmodifiableList(list),
-                        shown, failed, askCredentials));
+                        shown, failed, askCredentials, VpnDnsOverride.read(app)));
             } catch (Exception e) {
                 publish(new State(false, true, state.shared, state.allowLan, state.mode, state.profiles,
-                        text(R.string.vpn_profiles_storage_failed), true, null));
+                        text(R.string.vpn_profiles_storage_failed), true, null, state.dnsServer));
             }
+        });
+    }
+
+    public void setDnsServer(String value) {
+        if (state.busy) return;
+        setBusy(true);
+        run(() -> {
+            int message = R.string.vpn_dns_saved;
+            boolean failed = false;
+            try {
+                VpnDnsOverride.write(app, value);
+                VpnConnectionService.settingsChanged(app, true);
+            } catch (Exception e) {
+                message = R.string.vpn_dns_failed;
+                failed = true;
+            }
+            refreshWith(message, failed, null, null);
         });
     }
 

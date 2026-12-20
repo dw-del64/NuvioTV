@@ -11,6 +11,7 @@ enum class SimklConnectionMode {
 
 enum class SimklAuthError {
     MISSING_CLIENT_ID,
+    INVALID_CLIENT_ID,
     INVALID_PIN_RESPONSE,
     PIN_EXPIRED,
     PIN_INVALIDATED,

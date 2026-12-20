@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min as minDp
 import androidx.tv.material3.Icon
 import com.nuvio.tv.R
-import com.nuvio.tv.core.tracking.TrackingRatings
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.delay
 import kotlin.math.min
@@ -91,7 +90,7 @@ internal fun RatingStars(
     )
 
     fun select(next: Int) {
-        val clamped = next.coerceIn(1, TrackingRatings.MAX)
+        val clamped = next.coerceIn(1, 10)
         if (clamped == currentValue) return
         cascadeFrom = min(currentValue, clamped) / 2
         currentOnValueChange(clamped)
@@ -126,7 +125,7 @@ internal fun RatingStars(
                         native.keyCode in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 -> {
                             if (native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount == 0) {
                                 val digit = native.keyCode - AndroidKeyEvent.KEYCODE_0
-                                select(if (digit == 0) TrackingRatings.MAX else digit)
+                                select(if (digit == 0) 10 else digit)
                             }
                             true
                         }
@@ -146,8 +145,8 @@ internal fun RatingStars(
                     stateDescription = description
                     progressBarRangeInfo = ProgressBarRangeInfo(
                         current = value.toFloat(),
-                        range = 0f..TrackingRatings.MAX.toFloat(),
-                        steps = TrackingRatings.MAX - 1
+                        range = 0f..10f,
+                        steps = 9
                     )
                     setProgress { target ->
                         select(target.roundToInt())

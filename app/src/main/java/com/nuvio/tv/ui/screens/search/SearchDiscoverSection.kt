@@ -67,6 +67,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.tv.material3.Border
+import androidx.tv.material3.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -106,15 +107,18 @@ internal fun DiscoverSection(
     onNavigateToDetail: (String, String, String) -> Unit,
     onDiscoverItemFocused: (Int) -> Unit,
     onSelectType: (String) -> Unit,
-    onSelectCatalog: (String) -> Unit,
     onSelectGenre: (String?) -> Unit,
+    onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onItemLongPress: (MetaPreview, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    val selectedCatalog = uiState.discoverCatalogs.firstOrNull { it.key == uiState.selectedDiscoverCatalogKey }
-    val filteredCatalogs = uiState.discoverCatalogs.filter { it.type == uiState.selectedDiscoverType }
-    val genres = selectedCatalog?.genres.orEmpty()
+    val categories = discoverGenresForType(uiState.discoverCatalogs, uiState.selectedDiscoverType)
+    val filteredCatalogs = discoverCatalogsForGenre(
+        catalogs = uiState.discoverCatalogs,
+        type = uiState.selectedDiscoverType,
+        genre = uiState.selectedDiscoverGenre
+    )
     var expandedPicker by remember { mutableStateOf<String?>(null) }
     val filterFocusRequester = remember { FocusRequester() }
     var gridHasFocus by remember { mutableStateOf(false) }
@@ -130,8 +134,8 @@ internal fun DiscoverSection(
         uiState.discoverCatalogs.map { it.type }.distinct()
     }
     val selectedTypeLabel = localizedTypeLabel(uiState.selectedDiscoverType)
-    val selectedCatalogLabel = selectedCatalog?.catalogName ?: stringResource(R.string.discover_select_catalog)
-    val selectedGenreLabel = uiState.selectedDiscoverGenre?.let { localizedGenreLabel(it) } ?: stringResource(R.string.discover_genre_default)
+    val selectedGenreLabel = uiState.selectedDiscoverGenre?.let { localizedGenreLabel(it) }
+        ?: stringResource(R.string.discover_genre_default)
 
     Column(
         modifier = modifier
@@ -171,31 +175,14 @@ internal fun DiscoverSection(
             )
 
             DiscoverDropdownPicker(
-                modifier = Modifier.weight(1f),
-                title = stringResource(R.string.discover_filter_catalog),
-                value = selectedCatalogLabel,
-                selectedValue = uiState.selectedDiscoverCatalogKey,
-                expanded = expandedPicker == "catalog",
-                options = filteredCatalogs.map { DiscoverOption(it.catalogName, it.key) },
-                onExpandedChange = { shouldExpand ->
-                    expandedPicker = if (shouldExpand) "catalog" else null
-                },
-                onSelect = { option ->
-                    onSelectCatalog(option.value)
-                    expandedPicker = null
-                },
-                blockFocus = blockFilterFocus
-            )
-
-            DiscoverDropdownPicker(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(2f),
                 title = stringResource(R.string.discover_filter_genre),
                 value = selectedGenreLabel,
                 selectedValue = uiState.selectedDiscoverGenre ?: "__default__",
                 expanded = expandedPicker == "genre",
                 options = buildList {
                     add(DiscoverOption(stringResource(R.string.discover_genre_default), "__default__"))
-                    addAll(genres.map { DiscoverOption(localizedGenreLabel(it), it) })
+                    addAll(categories.map { DiscoverOption(localizedGenreLabel(it), it) })
                 },
                 onExpandedChange = { shouldExpand ->
                     expandedPicker = if (shouldExpand) "genre" else null
@@ -208,25 +195,25 @@ internal fun DiscoverSection(
             )
         }
 
-        selectedCatalog?.let { catalog ->
-            val metadataSegments = buildList {
-                add(catalog.addonName)
-                if (uiState.catalogTypeSuffixEnabled) {
-                    localizedTypeLabel(catalog.type)
-                        .takeIf { it.isNotEmpty() }
-                        ?.let(::add)
-                }
-                uiState.selectedDiscoverGenre?.let { add(localizedGenreLabel(it)) }
-            }
+        Text(
+            text = stringResource(
+                R.string.discover_catalogs_count,
+                filteredCatalogs.size,
+                filteredCatalogs.map { it.addonId }.distinct().size
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = NuvioTheme.colors.TextSecondary
+        )
+        uiState.discoverError?.let { error ->
             Text(
-                text = metadataSegments.joinToString(" • "),
+                text = error,
                 style = MaterialTheme.typography.bodySmall,
-                color = NuvioTheme.colors.TextSecondary
+                color = NuvioTheme.colors.Error
             )
         }
 
         when {
-            uiState.discoverLoading && uiState.discoverResults.isEmpty() -> {
+            (uiState.discoverLoading || uiState.discoverLoadingMore) && uiState.discoverResults.isEmpty() -> {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -259,31 +246,48 @@ internal fun DiscoverSection(
                         onNavigateToDetail(
                             item.id,
                             item.apiType,
-                            selectedCatalog?.addonBaseUrl ?: ""
+                            item.sourceAddonBaseUrl ?: filteredCatalogs.firstOrNull()?.addonBaseUrl.orEmpty()
                         )
                     },
                     onItemLongPress = { item ->
-                        onItemLongPress(item, selectedCatalog?.addonBaseUrl ?: "")
+                        onItemLongPress(
+                            item,
+                            item.sourceAddonBaseUrl ?: filteredCatalogs.firstOrNull()?.addonBaseUrl.orEmpty()
+                        )
                     },
-                    filterKey = "${uiState.selectedDiscoverType}|${uiState.selectedDiscoverCatalogKey}|${uiState.selectedDiscoverGenre}"
+                    filterKey = "${uiState.selectedDiscoverType}|${uiState.selectedDiscoverGenre}"
                 )
                 }
             }
 
-            uiState.discoverInitialized && selectedCatalog == null -> {
+            uiState.discoverInitialized && filteredCatalogs.isEmpty() && uiState.discoverError == null -> {
                 EmptyScreenState(
-                    title = stringResource(R.string.discover_empty_no_catalog_title),
-                    subtitle = stringResource(R.string.discover_empty_no_catalog_subtitle),
+                    title = stringResource(R.string.discover_empty_no_category_sources_title),
+                    subtitle = stringResource(R.string.discover_empty_no_category_sources_subtitle),
                     icon = Icons.Default.Search
                 )
             }
 
-            uiState.discoverInitialized && !uiState.discoverLoading && selectedCatalog != null -> {
+            uiState.discoverInitialized && !uiState.discoverLoading && !uiState.discoverLoadingMore &&
+                uiState.discoverError == null -> {
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_no_content_title),
                     subtitle = stringResource(R.string.discover_empty_no_content_subtitle),
                     icon = Icons.Default.Search
                 )
+            }
+
+            uiState.discoverInitialized && !uiState.discoverLoading && !uiState.discoverLoadingMore &&
+                uiState.discoverResults.isEmpty() -> {
+                EmptyScreenState(
+                    title = stringResource(R.string.discover_error_title),
+                    subtitle = uiState.discoverError.orEmpty(),
+                    icon = Icons.Default.Search,
+                    height = 220.dp
+                )
+                Button(onClick = onRetry) {
+                    Text(stringResource(R.string.action_retry))
+                }
             }
         }
     }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search">Search Settings</string>
+    <string name="settings_search_subtitle">Manage your search history</string>
+    <string name="settings_search_history">Search history</string>
+    <string name="settings_search_history_empty">No recent searches are saved.</string>
+    <string name="settings_search_clear_history">Clear search history</string>
+    <string name="settings_search_history_count">%1$d recent searches saved for this profile</string>
+</resources>

@@ -45,6 +45,7 @@ private data class CoreLayoutPrefs(
     val catalogTypeSuffixEnabled: Boolean,
     val classicFocusGradientEnabled: Boolean,
     val hideUnreleasedContent: Boolean,
+    val hideWatchedContent: Boolean,
     val showFullReleaseDate: Boolean
 )
 
@@ -66,6 +67,7 @@ private data class LayoutUiPrefs(
     val catalogTypeSuffixEnabled: Boolean,
     val classicFocusGradientEnabled: Boolean,
     val hideUnreleasedContent: Boolean,
+    val hideWatchedContent: Boolean,
     val showFullReleaseDate: Boolean,
     val modernLandscapePostersEnabled: Boolean,
     val alwaysShowLandscapeClearlogo: Boolean = false,
@@ -115,18 +117,24 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
                 catalogTypeSuffixEnabled = true,
                 classicFocusGradientEnabled = false,
                 hideUnreleasedContent = false,
+                hideWatchedContent = false,
                 showFullReleaseDate = true
             )
         },
         layoutPreferenceDataStore.catalogTypeSuffixEnabled,
-        layoutPreferenceDataStore.hideUnreleasedContent,
+        combine(
+            layoutPreferenceDataStore.hideUnreleasedContent,
+            layoutPreferenceDataStore.hideWatchedContent,
+            ::Pair
+        ),
         layoutPreferenceDataStore.showFullReleaseDate,
         layoutPreferenceDataStore.classicFocusGradientEnabled
-    ) { corePrefs, catalogTypeSuffixEnabled, hideUnreleasedContent, showFullReleaseDate, classicFocusGradientEnabled ->
+    ) { corePrefs, catalogTypeSuffixEnabled, (hideUnreleasedContent, hideWatchedContent), showFullReleaseDate, classicFocusGradientEnabled ->
         corePrefs.copy(
             catalogTypeSuffixEnabled = catalogTypeSuffixEnabled,
             classicFocusGradientEnabled = classicFocusGradientEnabled,
             hideUnreleasedContent = hideUnreleasedContent,
+            hideWatchedContent = hideWatchedContent,
             showFullReleaseDate = showFullReleaseDate
         )
     }
@@ -180,6 +188,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
             catalogTypeSuffixEnabled = corePrefs.catalogTypeSuffixEnabled,
             classicFocusGradientEnabled = corePrefs.classicFocusGradientEnabled,
             hideUnreleasedContent = corePrefs.hideUnreleasedContent,
+            hideWatchedContent = corePrefs.hideWatchedContent,
             showFullReleaseDate = corePrefs.showFullReleaseDate,
             modernLandscapePostersEnabled = false,
             modernHeroFullScreenBackdropEnabled = false,
@@ -234,6 +243,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
                         previousState.heroSectionEnabled != prefs.heroSectionEnabled ||
                         previousState.homeLayout != prefs.layout ||
                         previousState.hideUnreleasedContent != prefs.hideUnreleasedContent ||
+                        previousState.hideWatchedContent != prefs.hideWatchedContent ||
                         previousState.posterCardWidthDp != prefs.posterCardWidthDp ||
                         previousState.homeImdbRatingsVisibility != prefs.homeImdbRatingsVisibility
                 currentHeroCatalogKeys = prefs.heroCatalogKeys
@@ -258,6 +268,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
                         catalogTypeSuffixEnabled = prefs.catalogTypeSuffixEnabled,
                         classicFocusGradientEnabled = prefs.classicFocusGradientEnabled && prefs.layout == HomeLayout.CLASSIC,
                         hideUnreleasedContent = prefs.hideUnreleasedContent,
+                        hideWatchedContent = prefs.hideWatchedContent,
                         showFullReleaseDate = prefs.showFullReleaseDate,
                         modernLandscapePostersEnabled = prefs.modernLandscapePostersEnabled,
                         alwaysShowLandscapeClearlogo = prefs.alwaysShowLandscapeClearlogo,
@@ -353,9 +364,10 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                         .distinctUntilChanged()
 
                     combine(uiState, _currentLocaleTag, posterOverlay) { state, localeTag, overlay ->
+                        val displayState = state.withWatchedContentFiltered()
                         ModernHomePresentationInput(
-                            homeRows = state.homeRows,
-                            catalogRows = state.catalogRows,
+                            homeRows = displayState.homeRows,
+                            catalogRows = displayState.catalogRows,
                             continueWatchingItems = overlay.continueWatchingItems,
                             upcomingItems = overlay.upcomingItems,
                             useLandscapePosters = state.modernLandscapePostersEnabled,

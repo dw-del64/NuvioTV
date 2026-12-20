@@ -33,7 +33,11 @@ import com.nuvio.tv.domain.repository.CatalogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +49,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
+
+private data class DiscoverCatalogFetch(
+    val catalogKey: String,
+    val result: NetworkResult<CatalogRow>
+)
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
@@ -103,6 +114,7 @@ class SearchViewModel @Inject constructor(
     private companion object {
         const val DISCOVER_INITIAL_LIMIT = 100
         const val DISCOVER_SHOW_MORE_BATCH = 50
+        const val DISCOVER_MAX_CONCURRENT_CATALOGS = 4
         const val SUGGESTION_DEBOUNCE_MS = 150L
 
         /**
@@ -142,7 +154,10 @@ class SearchViewModel @Inject constructor(
                             discoverResults = emptyList(),
                             pendingDiscoverResults = emptyList(),
                             discoverHasMore = true,
-                            discoverNextSkip = 0
+                            discoverNextSkip = 0,
+                            discoverSourcePages = emptyMap(),
+                            discoverSourcesWithMore = emptySet(),
+                            discoverError = null
                         )
                     }
                 }
@@ -179,6 +194,11 @@ class SearchViewModel @Inject constructor(
             layoutPreferenceDataStore.hideUnreleasedContent.collectLatest { enabled ->
                 hideUnreleasedContent = enabled
                 scheduleCatalogRowsUpdate()
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.hideWatchedContent.collectLatest { enabled ->
+                _uiState.update { it.copy(hideWatchedContent = enabled) }
             }
         }
         viewModelScope.launch {
@@ -248,6 +268,7 @@ class SearchViewModel @Inject constructor(
             is SearchEvent.SelectDiscoverCatalog -> selectDiscoverCatalog(event.catalogKey)
             is SearchEvent.SelectDiscoverGenre -> selectDiscoverGenre(event.genre)
             SearchEvent.LoadNextDiscoverResults -> loadNextDiscoverResults()
+            SearchEvent.RetryDiscover -> retryDiscover()
             SearchEvent.Retry -> {
                 // An explicit retry must refetch even though nothing about the request changed.
                 lastRequestKey = null
@@ -909,8 +930,17 @@ class SearchViewModel @Inject constructor(
         _uiState.update { it.copy(discoverLoading = true) }
         val addons = try {
             searchAddons()
-        } catch (_: Exception) {
-            _uiState.update { it.copy(discoverInitialized = true, discoverLoading = false) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            android.util.Log.e("SearchViewModel", "Failed to load category sources", error)
+            _uiState.update {
+                it.copy(
+                    discoverInitialized = true,
+                    discoverLoading = false,
+                    discoverError = context.getString(R.string.discover_load_failed)
+                )
+            }
             return
         }
 
@@ -960,7 +990,10 @@ class SearchViewModel @Inject constructor(
                 discoverResults = emptyList(),
                 pendingDiscoverResults = emptyList(),
                 discoverHasMore = true,
-                discoverNextSkip = 0
+                discoverNextSkip = 0,
+                discoverSourcePages = emptyMap(),
+                discoverSourcesWithMore = emptySet(),
+                discoverError = null
             )
         }
         selectedCatalog?.let { catalog ->
@@ -987,7 +1020,10 @@ class SearchViewModel @Inject constructor(
                 discoverResults = emptyList(),
                 pendingDiscoverResults = emptyList(),
                 discoverNextSkip = 0,
-                discoverHasMore = true
+                discoverHasMore = true,
+                discoverSourcePages = emptyMap(),
+                discoverSourcesWithMore = emptySet(),
+                discoverError = null
             )
         }
         selectedCatalog?.let { catalog ->
@@ -1008,7 +1044,10 @@ class SearchViewModel @Inject constructor(
                 discoverResults = emptyList(),
                 pendingDiscoverResults = emptyList(),
                 discoverNextSkip = 0,
-                discoverHasMore = true
+                discoverHasMore = true,
+                discoverSourcePages = emptyMap(),
+                discoverSourcesWithMore = emptySet(),
+                discoverError = null
             )
         }
         viewModelScope.launch {
@@ -1024,7 +1063,10 @@ class SearchViewModel @Inject constructor(
                 discoverResults = emptyList(),
                 pendingDiscoverResults = emptyList(),
                 discoverNextSkip = 0,
-                discoverHasMore = true
+                discoverHasMore = true,
+                discoverSourcePages = emptyMap(),
+                discoverSourcesWithMore = emptySet(),
+                discoverError = null
             )
         }
         fetchDiscoverContent(reset = true)
@@ -1037,6 +1079,16 @@ class SearchViewModel @Inject constructor(
             revealBatchAfterNextDiscoverFetch = true
             loadMoreDiscoverResults()
         }
+
+        private fun retryDiscover() {
+            val state = _uiState.value
+            if (state.discoverCatalogs.isEmpty()) {
+                _uiState.update { it.copy(discoverInitialized = false) }
+                viewModelScope.launch { loadDiscoverCatalogs() }
+            } else {
+                fetchDiscoverContent(reset = false)
+            }
+        }
     }
 
     private fun showMoreDiscoverResults() {
@@ -1047,7 +1099,8 @@ class SearchViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 discoverResults = it.discoverResults + nextBatch,
-                pendingDiscoverResults = remaining
+                pendingDiscoverResults = remaining,
+                discoverHasMore = remaining.isNotEmpty() || it.discoverSourcesWithMore.isNotEmpty()
             )
         }
     }
@@ -1064,8 +1117,11 @@ class SearchViewModel @Inject constructor(
         discoverJob = viewModelScope.launch {
             val state = _uiState.value
             if (state.query.trim().isNotEmpty()) return@launch
-            val selectedCatalog = state.discoverCatalogs.firstOrNull { it.key == state.selectedDiscoverCatalogKey }
-                ?: return@launch
+            val matchingCatalogs = discoverCatalogsForGenre(
+                catalogs = state.discoverCatalogs,
+                type = state.selectedDiscoverType,
+                genre = state.selectedDiscoverGenre
+            )
 
             if (reset) {
                 revealBatchAfterNextDiscoverFetch = false
@@ -1075,92 +1131,122 @@ class SearchViewModel @Inject constructor(
                         discoverResults = emptyList(),
                         pendingDiscoverResults = emptyList(),
                         discoverNextSkip = 0,
-                        discoverHasMore = true
+                        discoverHasMore = matchingCatalogs.isNotEmpty(),
+                        discoverSourcePages = emptyMap(),
+                        discoverSourcesWithMore = emptySet(),
+                        discoverError = null
                     )
                 }
             } else {
-                _uiState.update { it.copy(discoverLoadingMore = true) }
+                _uiState.update { it.copy(discoverLoadingMore = true, discoverError = null) }
             }
 
-            val skip = if (reset) 0 else state.discoverNextSkip
             val visibleCountBeforeRequest = state.discoverResults.size
-            val extraArgs = buildMap<String, String> {
-                state.selectedDiscoverGenre?.takeIf { it.isNotBlank() }?.let { put("genre", it) }
+            val catalogsToFetch = if (reset) {
+                matchingCatalogs
+            } else {
+                matchingCatalogs.filter { it.key in state.discoverSourcesWithMore }
+            }
+            val semaphore = Semaphore(DISCOVER_MAX_CONCURRENT_CATALOGS)
+            val fetched = coroutineScope {
+                catalogsToFetch.map { catalog ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            val genreArgument = state.selectedDiscoverGenre?.let { selected ->
+                                catalog.genres.firstOrNull { it.equals(selected, ignoreCase = true) }
+                            }
+                            val result = try {
+                                catalogRepository.getCatalog(
+                                    addonBaseUrl = catalog.addonBaseUrl,
+                                    addonId = catalog.addonId,
+                                    addonName = catalog.addonName,
+                                    catalogId = catalog.catalogId,
+                                    catalogName = catalog.catalogName,
+                                    type = catalog.type,
+                                    skip = if (reset) 0 else state.discoverSourcePages[catalog.key] ?: 0,
+                                    skipStep = catalog.skipStep,
+                                    extraArgs = genreArgument?.let { mapOf("genre" to it) }.orEmpty(),
+                                    supportsSkip = catalog.supportsSkip,
+                                    posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
+                                ).first { it !is NetworkResult.Loading }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                android.util.Log.e(
+                                    "SearchViewModel",
+                                    "Failed to fetch category catalog ${catalog.key}",
+                                    error
+                                )
+                                NetworkResult.Error(error.message ?: "Category catalog request failed")
+                            }
+                            DiscoverCatalogFetch(catalog.key, result)
+                        }
+                    }
+                }
+                    .awaitAll()
             }
 
-            catalogRepository.getCatalog(
-                addonBaseUrl = selectedCatalog.addonBaseUrl,
-                addonId = selectedCatalog.addonId,
-                addonName = selectedCatalog.addonName,
-                catalogId = selectedCatalog.catalogId,
-                catalogName = selectedCatalog.catalogName,
-                type = selectedCatalog.type,
-                skip = skip,
-                skipStep = selectedCatalog.skipStep,
-                extraArgs = extraArgs,
-                supportsSkip = selectedCatalog.supportsSkip,
-                posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
-            ).collect { result ->
-                if (_uiState.value.discoverLocation == DiscoverLocation.OFF) return@collect
-                when (result) {
+            if (_uiState.value.discoverLocation == DiscoverLocation.OFF) return@launch
+            val existing = if (reset) {
+                emptyList()
+            } else {
+                state.discoverResults + state.pendingDiscoverResults
+            }
+            val incoming = fetched.mapNotNull { (it.result as? NetworkResult.Success)?.data }
+                .flatMap { it.items }
+            val rawDeduped = (existing + incoming).distinctBy { "${it.apiType}:${it.id}" }
+            val deduped = if (hideUnreleasedContent) {
+                val today = LocalDate.now()
+                rawDeduped.filterNot { it.isUnreleased(today) }
+            } else {
+                rawDeduped
+            }
+            val shouldRevealBatch = !reset && revealBatchAfterNextDiscoverFetch
+            val visibleLimit = if (reset) {
+                DISCOVER_INITIAL_LIMIT
+            } else if (shouldRevealBatch) {
+                (visibleCountBeforeRequest + DISCOVER_SHOW_MORE_BATCH)
+                    .coerceAtLeast(DISCOVER_INITIAL_LIMIT)
+            } else {
+                visibleCountBeforeRequest.coerceAtLeast(DISCOVER_INITIAL_LIMIT)
+            }
+            val visible = deduped.take(visibleLimit)
+            val pending = deduped.drop(visibleLimit)
+            val nextPages = if (reset) mutableMapOf() else state.discoverSourcePages.toMutableMap()
+            val sourcesWithMore = if (reset) mutableSetOf() else state.discoverSourcesWithMore.toMutableSet()
+            var failedSources = 0
+            fetched.forEach { fetch ->
+                when (val result = fetch.result) {
                     is NetworkResult.Success -> {
-                        val incoming = result.data.items
-                        val existing = if (reset) {
-                            emptyList()
+                        nextPages[fetch.catalogKey] = result.data.nextCatalogSkip()
+                        if (result.data.hasMore) {
+                            sourcesWithMore += fetch.catalogKey
                         } else {
-                            _uiState.value.discoverResults + _uiState.value.pendingDiscoverResults
+                            sourcesWithMore -= fetch.catalogKey
                         }
-                        val existingKeys = existing.asSequence()
-                            .map { "${it.apiType}:${it.id}" }
-                            .toSet()
-                        val hasNewUniqueIncoming = incoming.any { item ->
-                            "${item.apiType}:${item.id}" !in existingKeys
-                        }
-                        val merged = if (reset) incoming else (existing + incoming)
-                        val rawDeduped = merged.distinctBy { "${it.apiType}:${it.id}" }
-                        val deduped = if (hideUnreleasedContent) {
-                            val today = LocalDate.now()
-                            rawDeduped.filterNot { it.isUnreleased(today) }
-                        } else {
-                            rawDeduped
-                        }
-                        val shouldRevealBatch = !reset && revealBatchAfterNextDiscoverFetch
-                        val visibleLimit = if (reset) {
-                            DISCOVER_INITIAL_LIMIT
-                        } else if (shouldRevealBatch) {
-                            (visibleCountBeforeRequest + DISCOVER_SHOW_MORE_BATCH)
-                                .coerceAtLeast(DISCOVER_INITIAL_LIMIT)
-                        } else {
-                            visibleCountBeforeRequest.coerceAtLeast(DISCOVER_INITIAL_LIMIT)
-                        }
-                        val visible = deduped.take(visibleLimit)
-                        val pending = deduped.drop(visibleLimit)
-                        val shouldStopPagination = !reset && !hasNewUniqueIncoming
-                        _uiState.update {
-                            it.copy(
-                                discoverLoading = false,
-                                discoverLoadingMore = false,
-                                discoverResults = visible,
-                                pendingDiscoverResults = pending,
-                                discoverHasMore = if (shouldStopPagination) false else result.data.hasMore,
-                                discoverNextSkip = if (shouldStopPagination) it.discoverNextSkip else result.data.nextCatalogSkip()
-                            )
-                        }
-                        revealBatchAfterNextDiscoverFetch = false
                     }
                     is NetworkResult.Error -> {
-                        revealBatchAfterNextDiscoverFetch = false
-                        _uiState.update {
-                            it.copy(
-                                discoverLoading = false,
-                                discoverLoadingMore = false,
-                                discoverHasMore = false
-                            )
-                        }
+                        failedSources++
+                        sourcesWithMore += fetch.catalogKey
                     }
                     NetworkResult.Loading -> Unit
                 }
             }
+            _uiState.update {
+                it.copy(
+                    discoverLoading = false,
+                    discoverLoadingMore = false,
+                    discoverResults = visible,
+                    pendingDiscoverResults = pending,
+                    discoverHasMore = pending.isNotEmpty() || sourcesWithMore.isNotEmpty(),
+                    discoverNextSkip = nextPages.values.maxOrNull() ?: 0,
+                    discoverSourcePages = nextPages,
+                    discoverSourcesWithMore = sourcesWithMore,
+                    discoverError = failedSources.takeIf { count -> count > 0 }
+                        ?.let { count -> context.getString(R.string.discover_partial_error, count) }
+                )
+            }
+            revealBatchAfterNextDiscoverFetch = false
         }
     }
 

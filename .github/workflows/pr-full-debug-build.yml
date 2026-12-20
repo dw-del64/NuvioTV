@@ -17,6 +17,8 @@ jobs:
   full-debug-build:
     name: Build fullDebug APK
     runs-on: ubuntu-latest
+    env:
+      SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
 
     steps:
       - name: Checkout

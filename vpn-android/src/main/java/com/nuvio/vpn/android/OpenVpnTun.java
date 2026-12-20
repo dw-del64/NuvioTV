@@ -14,6 +14,7 @@ final class OpenVpnTun {
     static int establish(VpnConnectionService service, HttpStreamTunnel proxy,
                          String[] addresses, String[] dns, String[] routes, int mtu) {
         try {
+            dns = VpnDnsOverride.replace(service, dns);
             if (addresses.length == 0 || addresses.length > 8 || dns.length == 0 || dns.length > 8
                     || mtu < 576 || mtu > 9000) throw new IllegalArgumentException();
             boolean ipv4 = false, ipv6 = false;

@@ -7,11 +7,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.data.local.UserRatingsDataStore
 import com.nuvio.tv.core.tracking.TrackingExternalIds
 import com.nuvio.tv.core.tracking.TrackingMediaReference
-import com.nuvio.tv.core.tracking.TrackingProviderId
-import com.nuvio.tv.core.tracking.TrackingRatingState
-import com.nuvio.tv.core.tracking.TrackingRatings
 import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.Video
@@ -21,38 +19,39 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.IOException
 
-data class RatingResult(
-    val saved: Boolean,
-    val removed: Boolean,
-    val provider: TrackingProviderId?
-)
+data class UserRatingState(val rating: Int? = null) {
+    val isAvailable: Boolean
+        get() = true
+}
+
+data class RatingResult(val saved: Boolean, val removed: Boolean)
 
 @HiltViewModel
 class RatingViewModel @Inject constructor(
-    private val ratings: TrackingRatings
+    private val ratings: UserRatingsDataStore
 ) : ViewModel() {
     private val _results = MutableSharedFlow<RatingResult>(extraBufferCapacity = 1)
     val results: SharedFlow<RatingResult> = _results.asSharedFlow()
 
-    fun observe(media: TrackingMediaReference): Flow<TrackingRatingState> = ratings.observe(media)
-
-    fun current(media: TrackingMediaReference): TrackingRatingState = ratings.current(media)
+    fun observe(media: TrackingMediaReference): Flow<UserRatingState> =
+        ratings.observe(media).let { flow -> flow.map(::UserRatingState) }
 
     fun rate(
         media: TrackingMediaReference,
-        rating: Int?,
-        provider: TrackingProviderId?,
-        onFinished: () -> Unit
+        rating: Int?
     ) {
         viewModelScope.launch {
             val saved = try {
                 ratings.rate(media, rating)
-            } finally {
-                onFinished()
+                true
+            } catch (_: IOException) {
+                false
             }
-            _results.emit(RatingResult(saved = saved, removed = rating == null, provider = provider))
+            _results.emit(RatingResult(saved = saved, removed = rating == null))
         }
     }
 }
@@ -61,10 +60,9 @@ class RatingViewModel @Inject constructor(
 internal fun rememberRatingState(
     media: TrackingMediaReference,
     viewModel: RatingViewModel = hiltViewModel()
-): State<TrackingRatingState> {
+): State<UserRatingState> {
     val flow = remember(media) { viewModel.observe(media) }
-    val initial = remember(media) { viewModel.current(media) }
-    return flow.collectAsStateWithLifecycle(initial)
+    return flow.collectAsStateWithLifecycle(UserRatingState())
 }
 
 internal fun Meta.ratingReference(episode: Video? = null): TrackingMediaReference {

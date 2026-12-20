@@ -49,6 +49,7 @@ import com.nuvio.vpn.android.R as VpnR
 private sealed interface VpnDialog {
     data object Mode : VpnDialog
     data object Apply : VpnDialog
+    data object Dns : VpnDialog
     data class ProfileMenu(val id: String) : VpnDialog
     data class Remove(val id: String) : VpnDialog
     data class Credentials(val id: String) : VpnDialog
@@ -77,6 +78,7 @@ fun VpnSettingsContent(initialFocusRequester: FocusRequester? = null) {
     val topRequester = initialFocusRequester ?: ownTopRequester
     val modeRequester = remember { FocusRequester() }
     val applyRequester = remember { FocusRequester() }
+    val dnsRequester = remember { FocusRequester() }
     val profileRequesters = remember { mutableMapOf<String, FocusRequester>() }
     // The row that opened the dialog now showing; focus goes back to it when the dialog closes.
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
@@ -187,12 +189,6 @@ fun VpnSettingsContent(initialFocusRequester: FocusRequester? = null) {
                         leadingIcon = Icons.Default.Add,
                         onClick = { choose(openVpn = false) }
                     )
-                    SettingsActionRow(
-                        title = stringResource(VpnR.string.vpn_openvpn_title),
-                        subtitle = stringResource(VpnR.string.vpn_openvpn_detail),
-                        leadingIcon = Icons.Default.Add,
-                        onClick = { choose(openVpn = true) }
-                    )
                     // Import results and errors show right under the buttons that caused them.
                     val notice = current?.notice
                     if (notice != null) {
@@ -234,6 +230,24 @@ fun VpnSettingsContent(initialFocusRequester: FocusRequester? = null) {
                         checked = current?.allowLan == true,
                         onToggle = { if (!busy) controller.setAllowLan(current?.allowLan != true) },
                         enabled = current?.loaded == true
+                    )
+                }
+            }
+            item(key = "custom-dns") {
+                SettingsGroupCard {
+                    SettingsActionRow(
+                        title = stringResource(VpnR.string.vpn_dns_title),
+                        subtitle = stringResource(VpnR.string.vpn_dns_detail),
+                        value = current?.dnsServer?.takeIf { it.isNotBlank() }
+                            ?: stringResource(VpnR.string.vpn_dns_default),
+                        leadingIcon = Icons.Default.Tune,
+                        onClick = {
+                            if (!busy) {
+                                returnFocus = dnsRequester
+                                dialog = VpnDialog.Dns
+                            }
+                        },
+                        modifier = Modifier.focusRequester(dnsRequester)
                     )
                 }
             }
@@ -321,6 +335,49 @@ fun VpnSettingsContent(initialFocusRequester: FocusRequester? = null) {
                 onDismiss = { dialog = null },
                 width = 560.dp
             )
+        }
+        VpnDialog.Dns -> {
+            var dnsServer by remember(open) { mutableStateOf(current?.dnsServer.orEmpty()) }
+            NuvioDialog(
+                onDismiss = { dialog = null },
+                title = stringResource(VpnR.string.vpn_dns_title),
+                subtitle = stringResource(VpnR.string.vpn_dns_detail),
+                width = 640.dp
+            ) {
+                InputField(
+                    value = dnsServer,
+                    onValueChange = { dnsServer = it },
+                    placeholder = stringResource(VpnR.string.vpn_dns_input_hint),
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                    onImeAction = {
+                        dialog = null
+                        controller.setDnsServer(dnsServer)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SettingsDialogActionRow {
+                    SettingsDialogActionButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = { dialog = null }
+                    )
+                    SettingsDialogActionButton(
+                        text = stringResource(VpnR.string.vpn_dns_profile_default),
+                        onClick = {
+                            dialog = null
+                            controller.setDnsServer("")
+                        }
+                    )
+                    SettingsDialogActionButton(
+                        text = stringResource(R.string.action_save),
+                        onClick = {
+                            dialog = null
+                            controller.setDnsServer(dnsServer)
+                        },
+                        primary = true
+                    )
+                }
+            }
         }
         is VpnDialog.ProfileMenu -> {
             val profile = current?.profiles?.firstOrNull { it.id == open.id }

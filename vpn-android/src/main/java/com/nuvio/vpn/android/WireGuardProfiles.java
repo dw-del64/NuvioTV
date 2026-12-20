@@ -44,7 +44,34 @@ public final class WireGuardProfiles {
             }
             Config config = parseContents(opened.copyContents());
             validateForScope(config, scope);
-            return forAppWide(config, app.getPackageName());
+            return withDnsOverride(app, forAppWide(config, app.getPackageName()));
+        }
+    }
+
+    private static Config withDnsOverride(Context context, Config config) throws IOException {
+        String customDns = VpnDnsOverride.read(context);
+        if (customDns.isEmpty()) return config;
+        InetAddress server = InetAddress.getByName(customDns);
+        boolean routed = false;
+        for (Peer peer : config.getPeers()) {
+            for (InetNetwork network : peer.getAllowedIps()) {
+                if (network.getMask() == 0 &&
+                        ((server instanceof Inet6Address) == (network.getAddress() instanceof Inet6Address))) {
+                    routed = true;
+                }
+            }
+        }
+        if (!routed) throw new IOException("The selected VPN profile does not route this DNS address family.");
+        Interface original = config.getInterface();
+        Interface.Builder builder = new Interface.Builder().addAddresses(original.getAddresses())
+                .addDnsServer(server).addDnsSearchDomains(original.getDnsSearchDomains())
+                .setKeyPair(original.getKeyPair()).includeApplication(context.getPackageName());
+        try {
+            if (original.getListenPort().isPresent()) builder.setListenPort(original.getListenPort().get());
+            if (original.getMtu().isPresent()) builder.setMtu(original.getMtu().get());
+            return new Config.Builder().setInterface(builder.build()).addPeers(config.getPeers()).build();
+        } catch (BadConfigException e) {
+            throw new IOException("Custom DNS could not be applied to the WireGuard profile.");
         }
     }
 

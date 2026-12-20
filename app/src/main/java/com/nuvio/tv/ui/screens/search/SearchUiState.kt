@@ -40,12 +40,16 @@ data class SearchUiState(
     val pendingDiscoverResults: List<MetaPreview> = emptyList(),
     val discoverHasMore: Boolean = true,
     val discoverNextSkip: Int = 0,
+    val discoverSourcePages: Map<String, Int> = emptyMap(),
+    val discoverSourcesWithMore: Set<String> = emptySet(),
+    val discoverError: String? = null,
     val posterLabelsEnabled: Boolean = true,
     val catalogAddonNameEnabled: Boolean = true,
     val catalogTypeSuffixEnabled: Boolean = true,
     val posterCardWidthDp: Int = 126,
     val posterCardHeightDp: Int = 189,
     val posterCardCornerRadiusDp: Int = 12,
+    val hideWatchedContent: Boolean = false,
     val recentSearches: List<String> = emptyList(),
     val suggestions: List<String> = emptyList()
 )
@@ -63,3 +67,24 @@ data class DiscoverCatalog(
     val supportsSkip: Boolean,
     val skipStep: Int
 )
+
+internal fun discoverGenresForType(
+    catalogs: List<DiscoverCatalog>,
+    type: String
+): List<String> = catalogs.asSequence()
+    .filter { it.type.equals(type, ignoreCase = true) }
+    .flatMap { it.genres.asSequence() }
+    .map(String::trim)
+    .filter(String::isNotEmpty)
+    .distinctBy { it.lowercase() }
+    .sortedBy { it.lowercase() }
+    .toList()
+
+internal fun discoverCatalogsForGenre(
+    catalogs: List<DiscoverCatalog>,
+    type: String,
+    genre: String?
+): List<DiscoverCatalog> = catalogs.filter { catalog ->
+    catalog.type.equals(type, ignoreCase = true) &&
+        (genre.isNullOrBlank() || catalog.genres.any { it.equals(genre, ignoreCase = true) })
+}

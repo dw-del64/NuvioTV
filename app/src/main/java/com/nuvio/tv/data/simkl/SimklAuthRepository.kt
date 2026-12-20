@@ -201,6 +201,13 @@ class SimklAuthRepository(
         throw error
     } catch (error: SimklAuthException) {
         throw error
+    } catch (error: SimklApiException) {
+        val invalidClientId = request.path == "/oauth/pin" &&
+            error.errorCode?.lowercase() in INVALID_CLIENT_ID_ERRORS
+        throw SimklAuthException(
+            if (invalidClientId) SimklAuthError.INVALID_CLIENT_ID else SimklAuthError.NETWORK,
+            error
+        )
     } catch (error: Throwable) {
         throw SimklAuthException(SimklAuthError.NETWORK, error)
     }
@@ -211,5 +218,11 @@ class SimklAuthRepository(
 
     private companion object {
         val PIN_PATTERN = Regex("[A-Za-z0-9]{4,12}")
+        val INVALID_CLIENT_ID_ERRORS = setOf(
+            "invalid_client",
+            "invalid_client_id",
+            "missing_client_id",
+            "unauthorized_client"
+        )
     }
 }

@@ -124,6 +124,19 @@ class SimklAuthRepositoryTest {
     }
 
     @Test
+    fun `invalid client id is reported as a configuration error`() {
+        val harness = Harness(
+            response(400, """{"error":"invalid_client","error_description":"The client id is invalid"}""")
+        )
+
+        val error = assertThrows(SimklAuthException::class.java) {
+            kotlinx.coroutines.runBlocking { harness.repository.startPinAuth() }
+        }
+
+        assertEquals(SimklAuthError.INVALID_CLIENT_ID, error.error)
+    }
+
+    @Test
     fun `disconnect removes identity pin and access token`() {
         val harness = Harness()
         harness.storage.completePinAuthorization("token", harness.storage.currentScope())

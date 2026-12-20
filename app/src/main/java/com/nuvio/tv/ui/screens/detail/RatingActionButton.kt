@@ -58,7 +58,7 @@ import kotlin.math.sin
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun RatingActionButton(
-    rating: Double?,
+    rating: Int?,
     onClick: () -> Unit,
     onFocused: () -> Unit = {}
 ) {
@@ -67,7 +67,7 @@ internal fun RatingActionButton(
     var shown by remember { mutableStateOf(rating) }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(percent = 50)
-    val label = rating?.let { stringResource(R.string.rating_value, formatRating(it)) }
+    val label = rating?.let { stringResource(R.string.rating_value, it.toString()) }
         ?: stringResource(R.string.rating_rate)
     val description = "${stringResource(R.string.rating_your_rating)}, $label"
 

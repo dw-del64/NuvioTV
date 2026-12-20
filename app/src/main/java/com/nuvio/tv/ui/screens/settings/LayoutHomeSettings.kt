@@ -180,6 +180,12 @@ internal fun LayoutHomeContentSection(
         onToggle = { onEvent(LayoutSettingsEvent.SetHideUnreleasedContent(!uiState.hideUnreleasedContent)) }
     )
     SettingsToggleRow(
+        title = stringResource(R.string.layout_hide_watched),
+        subtitle = stringResource(R.string.layout_hide_watched_sub),
+        checked = uiState.hideWatchedContent,
+        onToggle = { onEvent(LayoutSettingsEvent.SetHideWatchedContent(!uiState.hideWatchedContent)) }
+    )
+    SettingsToggleRow(
         title = stringResource(R.string.layout_overall_ratings),
         subtitle = stringResource(
             if (uiState.homeImdbRatingsVisibility.showRatings) {

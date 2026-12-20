@@ -41,22 +41,17 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tracking.TrackingMediaReference
-import com.nuvio.tv.core.tracking.TrackingProviderId
-import com.nuvio.tv.core.tracking.TrackingRatingState
-import com.nuvio.tv.core.tracking.TrackingRatings
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.screens.settings.SettingsDialogActionButton
 import com.nuvio.tv.ui.theme.NuvioTheme
-import java.util.Locale
-import kotlin.math.floor
-import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collect
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun RatingDialog(
     media: TrackingMediaReference,
     title: String,
-    state: TrackingRatingState,
+    state: UserRatingState,
     onDismiss: () -> Unit,
     subtitle: String? = null
 ) {
@@ -108,29 +103,36 @@ internal fun RatingDialog(
 @Composable
 internal fun RatingPanel(
     media: TrackingMediaReference,
-    state: TrackingRatingState,
+    state: UserRatingState,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RatingViewModel = hiltViewModel()
 ) {
     val current = state.rating
-    var value by remember { mutableIntStateOf(current?.roundToInt()?.coerceIn(0, TrackingRatings.MAX) ?: 0) }
+    var value by remember { mutableIntStateOf(current?.coerceIn(0, 10) ?: 0) }
+    var edited by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    val provider = state.provider?.let { trackingProviderName(it) }.orEmpty()
+    var saveFailed by remember { mutableStateOf(false) }
     val starsFocusRequester = remember { FocusRequester() }
-    val canSave = !saving && value > 0 && value.toDouble() != current
+    val canSave = !saving && value in 1..10 && value != current
+
+    LaunchedEffect(current) {
+        if (!edited) value = current ?: 0
+    }
 
     fun submit(rating: Int?) {
         if (saving) return
         saving = true
-        viewModel.rate(media, rating, state.provider) {
-            saving = false
-            onFinished()
-        }
+        saveFailed = false
+        viewModel.rate(media, rating)
     }
 
     LaunchedEffect(Unit) {
         starsFocusRequester.requestFocusAfterFrames()
+        viewModel.results.collect { result ->
+            saving = false
+            if (result.saved) onFinished() else saveFailed = true
+        }
     }
 
     Column(
@@ -141,17 +143,28 @@ internal fun RatingPanel(
         Spacer(modifier = Modifier.height(16.dp))
         RatingStars(
             value = value,
-            onValueChange = { value = it },
+            onValueChange = {
+                value = it
+                edited = true
+            },
             onConfirm = { if (canSave) submit(value) },
             focusRequester = starsFocusRequester
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.rating_syncs_to, provider),
+            text = stringResource(R.string.rating_saved_on_device),
             style = MaterialTheme.typography.bodySmall,
             color = NuvioTheme.colors.TextTertiary,
             textAlign = TextAlign.Center
         )
+        if (saveFailed) {
+            Text(
+                text = stringResource(R.string.rating_save_failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = NuvioTheme.colors.Error,
+                textAlign = TextAlign.Center
+            )
+        }
         Spacer(modifier = Modifier.height(24.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -207,7 +220,7 @@ private fun RatingScore(value: Int) {
             )
         }
         Text(
-            text = "/${TrackingRatings.MAX}",
+            text = "/10",
             modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
@@ -215,16 +228,3 @@ private fun RatingScore(value: Int) {
         )
     }
 }
-
-@Composable
-internal fun trackingProviderName(provider: TrackingProviderId): String =
-    stringResource(trackingProviderNameRes(provider))
-
-internal fun trackingProviderNameRes(provider: TrackingProviderId): Int = when (provider) {
-    TrackingProviderId.TRAKT -> R.string.trakt_name
-    TrackingProviderId.SIMKL -> R.string.simkl_name
-    TrackingProviderId.MDBLIST -> R.string.mdblist_name
-}
-
-internal fun formatRating(value: Double): String =
-    if (value == floor(value)) value.toInt().toString() else String.format(Locale.getDefault(), "%.1f", value)

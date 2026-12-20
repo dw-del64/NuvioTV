@@ -45,6 +45,20 @@ fun DiscoverScreen(
     val uiState by viewModel.uiState.collectAsState()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsState()
+    val displayUiState = remember(uiState, watchedMovieIds, watchedSeriesIds) {
+        if (!uiState.hideWatchedContent) {
+            uiState
+        } else {
+            uiState.copy(
+                discoverResults = uiState.discoverResults.filterNot { item ->
+                    val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                        item.apiType.equals("tv", ignoreCase = true) ||
+                        item.apiType.equals("show", ignoreCase = true)
+                    if (isSeries) item.id in watchedSeriesIds else item.id in watchedMovieIds
+                }
+            )
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val discoverFirstItemFocusRequester = remember { FocusRequester() }
     val discoverFocusedItemIndexState = rememberSaveable { mutableIntStateOf(0) }
@@ -93,7 +107,7 @@ fun DiscoverScreen(
             )
         } else {
             DiscoverSection(
-                uiState = uiState,
+                uiState = displayUiState,
                 posterCardStyle = posterCardStyle,
                 watchedMovieIds = watchedMovieIds,
                 watchedSeriesIds = watchedSeriesIds,
@@ -110,7 +124,7 @@ fun DiscoverScreen(
                 },
                 onDiscoverItemFocused = { index ->
                     discoverFocusedItemIndexState.intValue = index
-                    uiState.discoverResults.getOrNull(index)?.let { item ->
+                    displayUiState.discoverResults.getOrNull(index)?.let { item ->
                         viewModel.prefetchMetaOnFocus(item.id, item.rawType)
                     }
                 },
@@ -118,14 +132,11 @@ fun DiscoverScreen(
                     discoverFocusedItemIndexState.intValue = 0
                     viewModel.onEvent(SearchEvent.SelectDiscoverType(it))
                 },
-                onSelectCatalog = {
-                    discoverFocusedItemIndexState.intValue = 0
-                    viewModel.onEvent(SearchEvent.SelectDiscoverCatalog(it))
-                },
                 onSelectGenre = {
                     discoverFocusedItemIndexState.intValue = 0
                     viewModel.onEvent(SearchEvent.SelectDiscoverGenre(it))
                 },
+                onRetry = { viewModel.onEvent(SearchEvent.RetryDiscover) },
                 onLoadMore = { viewModel.onEvent(SearchEvent.LoadNextDiscoverResults) },
                 onItemLongPress = { item, addonBaseUrl ->
                     viewModel.posterOptions.show(item, addonBaseUrl)
