@@ -84,6 +84,8 @@ data class MetaDetailsUiState(
     val collectionName: String? = null,
     val relatedWatchedStatus: Map<String, Boolean> = emptyMap(),
     val episodeImdbRatings: Map<Pair<Int, Int>, Double> = emptyMap(),
+    val parentalGuide: List<com.nuvio.tv.data.repository.ParentalGuideEntry> = emptyList(),
+    val parentalGuidePending: Boolean = false,
     val isEpisodeRatingsLoading: Boolean = false,
     val episodeRatingsError: String? = null,
     val mdbListRatings: MDBListRatings? = null,
