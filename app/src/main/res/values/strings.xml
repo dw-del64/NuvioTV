@@ -329,6 +329,9 @@
     <string name="detail_lists_subtitle">Select which lists should include this title.</string>
     <string name="action_save">Save</string>
     <string name="action_saving">Saving…</string>
+    <string name="iptv_backup_saving">Saving backup…</string>
+    <string name="iptv_vpn_login_saved"> · Login saved</string>
+    <string name="iptv_vpn_login_needed"> · Login required</string>
 
     <string name="appearance_language">App Language</string>
     <string name="appearance_language_subtitle">Override system language</string>

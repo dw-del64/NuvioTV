@@ -69,7 +69,7 @@ class CatalogDownloads @Inject constructor(
         } catch (_: RuntimeException) {
             return "Could not resolve this source for download."
         } ?: return "This source cannot be downloaded."
-        val target = source.toHttpUrlOrNull()?.takeIf(HttpUrl::isDownloadable) ?: return "This source is not a downloadable video file."
+        val target = source.toHttpUrlOrNull()?.takeIf { it.isDownloadable() } ?: return "This source is not a downloadable video file."
         val requestUrl = target.newBuilder().username("").password("").fragment(null).build()
         val headers = safeHeaders(stream.behaviorHints?.proxyHeaders?.request.orEmpty()).toMutableMap()
         if ((target.username.isNotEmpty() || target.password.isNotEmpty()) &&
@@ -129,7 +129,10 @@ class CatalogDownloads @Inject constructor(
             val cursor = manager.query(query)
             cursor.useOrNull { row ->
                 if (!row.moveToFirst()) return@useOrNull null
-                val status = row.getInt(DownloadManager.COLUMN_STATUS)
+                val statusIndex = row.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+                val downloadedIndex = row.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                val totalIndex = row.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val status = row.getInt(statusIndex)
                 CatalogDownload(
                     id = id,
                     title = record.optString("title"),
@@ -142,17 +145,17 @@ class CatalogDownloads @Inject constructor(
                     episodeTitle = record.optString("episodeTitle"),
                     poster = record.optString("poster").takeIf(String::isNotBlank),
                     status = status,
-                    downloadedBytes = row.getLong(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
-                    totalBytes = row.getLong(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
+                    downloadedBytes = row.getLong(downloadedIndex),
+                    totalBytes = row.getLong(totalIndex),
                     uri = if (status == DownloadManager.STATUS_SUCCESSFUL) manager.getUriForDownloadedFile(id) else null
                 )
             }
-        }.filterNotNull().sortedByDescending { it.id }
+        }.filterNotNull().sortedByDescending { it.id }.toList()
     }
 
     fun retry(profileId: Int, id: Long): String? {
         val record = read(profileId).optJSONObject(id.toString()) ?: return "Download not found."
-        val url = record.optString("url").toHttpUrlOrNull()?.takeIf(HttpUrl::isDownloadable)
+        val url = record.optString("url").toHttpUrlOrNull()?.takeIf { it.isDownloadable() }
             ?: return "The saved download link is no longer valid."
         val headers = record.optJSONObject("headers").toStringMap()
         return try {

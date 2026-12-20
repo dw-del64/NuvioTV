@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
@@ -386,8 +387,6 @@ fun SettingsScreen(
     val openedVpnFile by VpnOpenedFile.pending.collectAsStateWithLifecycle()
     LaunchedEffect(openedVpnFile) {
         if (openedVpnFile != null && visibleSections.any { it.category == SettingsCategory.VPN }) {
-            searchJump = null
-            returnToSearch = false
             allowDetailAutofocus = true
             selectedCategory = SettingsCategory.VPN
             pendingContentFocusCategory = SettingsCategory.VPN
@@ -942,9 +941,6 @@ private fun SettingsDetailPane(
                 } else {
                     null
                 }
-                SettingsCategory.MENU_FEATURES -> MenuFeaturesSettingsContent(
-                    initialFocusRequester = if (allowDetailAutofocus) contentFocusRequesters[SettingsCategory.MENU_FEATURES] else null
-                )
             )
         } else {
             PlaybackSettingsContent(
@@ -955,6 +951,13 @@ private fun SettingsDetailPane(
                 }
             )
         }
+        SettingsCategory.MENU_FEATURES -> MenuFeaturesSettingsContent(
+            initialFocusRequester = if (allowDetailAutofocus) {
+                contentFocusRequesters[SettingsCategory.MENU_FEATURES]
+            } else {
+                null
+            }
+        )
         SettingsCategory.ADVANCED -> if (isEssentialMode) {
             EssentialAdvancedSettingsContent(
                 experienceModeViewModel = experienceModeViewModel,

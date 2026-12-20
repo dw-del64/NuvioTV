@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -158,7 +159,7 @@ fun VpnSettingsContent(initialFocusRequester: FocusRequester? = null) {
             subtitle = if (busy) stringResource(R.string.iptv_backup_saving) else stringResource(VpnR.string.vpn_profiles_description)
         )
         LazyColumn(
-            state = rememberSettingsSearchListState(),
+            state = rememberLazyListState(),
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(bottom = 56.dp),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
