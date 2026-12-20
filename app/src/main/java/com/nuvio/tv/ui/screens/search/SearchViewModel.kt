@@ -1079,15 +1079,15 @@ class SearchViewModel @Inject constructor(
             revealBatchAfterNextDiscoverFetch = true
             loadMoreDiscoverResults()
         }
+    }
 
-        private fun retryDiscover() {
-            val state = _uiState.value
-            if (state.discoverCatalogs.isEmpty()) {
-                _uiState.update { it.copy(discoverInitialized = false) }
-                viewModelScope.launch { loadDiscoverCatalogs() }
-            } else {
-                fetchDiscoverContent(reset = false)
-            }
+    private fun retryDiscover() {
+        val state = _uiState.value
+        if (state.discoverCatalogs.isEmpty()) {
+            _uiState.update { it.copy(discoverInitialized = false) }
+            viewModelScope.launch { loadDiscoverCatalogs() }
+        } else {
+            fetchDiscoverContent(reset = false)
         }
     }
 

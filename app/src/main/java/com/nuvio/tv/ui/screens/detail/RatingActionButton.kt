@@ -145,7 +145,7 @@ internal fun RatingActionButton(
             ) { value ->
                 if (value != null) {
                     Text(
-                        text = formatRating(value),
+                        text = stringResource(R.string.rating_value, value.toString()),
                         modifier = Modifier.padding(start = 6.dp),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
