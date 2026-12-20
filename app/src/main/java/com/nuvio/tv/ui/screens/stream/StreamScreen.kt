@@ -233,6 +233,18 @@ fun StreamScreen(
         }
     }
 
+    fun enqueueCatalogDownload(stream: Stream) {
+        scope.coroutineLaunch {
+            val error = viewModel.enqueueCatalogDownload(stream)
+            if (error == null) {
+                Toast.makeText(context, R.string.downloads_queued, Toast.LENGTH_SHORT).show()
+                onBackPress()
+            } else {
+                Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     fun routePlayback(playbackInfo: StreamPlaybackInfo) {
         if (openExternalInBrowser(playbackInfo)) {
             return
@@ -513,7 +525,9 @@ fun StreamScreen(
                     sharedStream = sharedStream,
                     partySource = partySource,
                     onSharedStreamSelected = { stream ->
-                        scope.coroutineLaunch {
+                        if (viewModel.downloadMode) {
+                            enqueueCatalogDownload(stream)
+                        } else scope.coroutineLaunch {
                             val playbackInfo = viewModel.resolveStreamForPlayback(
                                 stream = stream,
                                 saveLastLink = false,
@@ -537,7 +551,9 @@ fun StreamScreen(
                         if (currentIndex >= 0) {
                             focusedStreamIndex = currentIndex
                         }
-                        scope.coroutineLaunch {
+                        if (viewModel.downloadMode) {
+                            enqueueCatalogDownload(stream)
+                        } else scope.coroutineLaunch {
                             val playbackInfo = viewModel.resolveStreamForPlayback(
                                 stream = stream,
                                 progressPercent = (resumePercent?.toDouble() ?: 0.0) * 100.0

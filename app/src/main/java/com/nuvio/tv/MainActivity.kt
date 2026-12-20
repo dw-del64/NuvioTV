@@ -52,6 +52,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
@@ -177,6 +178,8 @@ import com.nuvio.tv.domain.model.AuthState
 import com.nuvio.tv.domain.model.CardDepthStyle
 import com.nuvio.tv.domain.model.CosmeticEntitlement
 import com.nuvio.tv.domain.model.DiscoverLocation
+import com.nuvio.tv.core.navigation.MenuFeatureSettings
+import com.nuvio.tv.core.navigation.MenuFeatureState
 import com.nuvio.tv.domain.model.ExperienceMode
 import com.nuvio.tv.domain.model.MemberAccess
 import com.nuvio.tv.domain.model.ProfileBackgroundSelection
@@ -679,6 +682,9 @@ open class MainActivity : ComponentActivity() {
             }
             val discoverLocation = mainUiPrefs.discoverLocation
             val hideCalendar = mainUiPrefs.hideCalendar
+            val menuFeatures by remember(this@MainActivity) {
+                MenuFeatureSettings.observe(this@MainActivity)
+            }.collectAsState()
 
             NuvioTheme(
                 appTheme = mainUiPrefs.theme,
@@ -974,7 +980,8 @@ open class MainActivity : ComponentActivity() {
 
                     val startDestination = when {
                         needsExperienceSelection -> Screen.ExperienceModeSelection.route
-                        layoutChosen -> Screen.Home.route
+                        layoutChosen -> menuFeatures.openOn.takeIf { it in menuFeatures.enabled }
+                            ?: Screen.Home.route
                         else -> Screen.LayoutSelection.route
                     }
                     val navController = rememberNavController()
@@ -1191,18 +1198,15 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val rootRoutes = remember(discoverLocation, hideCalendar) {
+                    val rootRoutes = remember(menuFeatures, discoverLocation) {
                         buildSet {
-                            add(Screen.Home.route)
-                            add(Screen.Search.route)
-                            add(Screen.Library.route)
-                            if (!hideCalendar) {
-                                add(Screen.Calendar.route)
-                            }
+                            if (MenuFeatureState.HOME in menuFeatures.enabled) add(Screen.Home.route)
+                            if (MenuFeatureState.SEARCH in menuFeatures.enabled) add(Screen.Search.route)
+                            if (MenuFeatureState.LIBRARY in menuFeatures.enabled) add(Screen.Library.route)
+                            if (MenuFeatureState.DISCOVER in menuFeatures.enabled &&
+                                discoverLocation != DiscoverLocation.OFF) add(Screen.Discover.route)
+                            if (MenuFeatureState.DOWNLOADS in menuFeatures.enabled) add(Screen.Downloads.route)
                             add(Screen.Settings.route)
-                            if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
-                                add(Screen.Discover.route)
-                            }
                         }
                     }
 
@@ -1210,65 +1214,31 @@ open class MainActivity : ComponentActivity() {
                     val strNavDiscover = stringResource(R.string.nav_discover)
                     val strNavSearch = stringResource(R.string.nav_search)
                     val strNavLibrary = stringResource(R.string.nav_library)
-                    val strNavCalendar = stringResource(R.string.nav_calendar)
+                    val strNavDownloads = stringResource(R.string.nav_downloads)
                     val strNavSettings = stringResource(R.string.nav_settings)
                     val drawerItems = remember(
                         strNavHome,
                         strNavDiscover,
                         strNavSearch,
                         strNavLibrary,
-                        strNavCalendar,
+                        strNavDownloads,
                         strNavSettings,
+                        menuFeatures,
                         discoverLocation,
-                        hideCalendar
                     ) {
+                        val pages = mapOf(
+                            MenuFeatureState.HOME to DrawerItem(Screen.Home.route, strNavHome, Icons.Default.Home),
+                            MenuFeatureState.SEARCH to DrawerItem(Screen.Search.route, strNavSearch, iconRes = R.raw.sidebar_search),
+                            MenuFeatureState.LIBRARY to DrawerItem(Screen.Library.route, strNavLibrary, iconRes = R.raw.sidebar_library),
+                            MenuFeatureState.DISCOVER to DrawerItem(Screen.Discover.route, strNavDiscover, Icons.Default.Explore),
+                            MenuFeatureState.DOWNLOADS to DrawerItem(Screen.Downloads.route, strNavDownloads, Icons.Default.Download)
+                        )
                         buildList {
-                            add(
-                                DrawerItem(
-                                    route = Screen.Home.route,
-                                    label = strNavHome,
-                                    icon = Icons.Default.Home
-                                )
-                            )
-                            if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
-                                add(
-                                    DrawerItem(
-                                        route = Screen.Discover.route,
-                                        label = strNavDiscover,
-                                        icon = Icons.Default.Explore
-                                    )
-                                )
+                            menuFeatures.order.filter { it in menuFeatures.enabled }.forEach { id ->
+                                if (id == MenuFeatureState.DISCOVER && discoverLocation == DiscoverLocation.OFF) return@forEach
+                                pages[id]?.let(::add)
                             }
-                            add(
-                                DrawerItem(
-                                    route = Screen.Search.route,
-                                    label = strNavSearch,
-                                    iconRes = R.raw.sidebar_search
-                                )
-                            )
-                            add(
-                                DrawerItem(
-                                    route = Screen.Library.route,
-                                    label = strNavLibrary,
-                                    iconRes = R.raw.sidebar_library
-                                )
-                            )
-                            if (!hideCalendar) {
-                                add(
-                                    DrawerItem(
-                                        route = Screen.Calendar.route,
-                                        label = strNavCalendar,
-                                        icon = Icons.Default.CalendarMonth
-                                    )
-                                )
-                            }
-                            add(
-                                DrawerItem(
-                                    route = Screen.Settings.route,
-                                    label = strNavSettings,
-                                    iconRes = R.raw.sidebar_settings
-                                )
-                            )
+                            add(DrawerItem(Screen.Settings.route, strNavSettings, iconRes = R.raw.sidebar_settings))
                         }
                     }
                     val selectedDrawerRoute = drawerItems.firstOrNull { item ->

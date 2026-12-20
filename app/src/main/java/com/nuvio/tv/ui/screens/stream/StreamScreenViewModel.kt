@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
+import com.nuvio.tv.core.downloads.CatalogDownloads
 import com.nuvio.tv.core.debrid.DebridStreamPresentation
 import com.nuvio.tv.core.debrid.DirectDebridResolveResult
 import com.nuvio.tv.core.debrid.DirectDebridResolver
@@ -108,6 +109,7 @@ class StreamScreenViewModel @Inject constructor(
     private val usenetSourceSettings: com.nuvio.tv.core.usenet.UsenetSourceSettings,
     private val serverStreams: ServerStreams,
     private val serverPlayback: ServerPlayback,
+    private val catalogDownloads: CatalogDownloads,
     party: com.nuvio.tv.core.party.PartyRepository,
     profileManager: com.nuvio.tv.core.profile.ProfileManager,
     savedStateHandle: SavedStateHandle
@@ -158,6 +160,9 @@ class StreamScreenViewModel @Inject constructor(
     private val playbackProfileId: Int = savedStateHandle.get<String>("profileId")?.toIntOrNull()
         ?: profileManager.activeProfileId.value
     private val manualSelection: Boolean = savedStateHandle.get<String>("manualSelection")
+        ?.toBooleanStrictOrNull()
+        ?: false
+    val downloadMode: Boolean = savedStateHandle.get<String>("downloadMode")
         ?.toBooleanStrictOrNull()
         ?: false
     private val streamCacheKey: String = "${contentType.lowercase()}|$videoId"
@@ -224,6 +229,21 @@ class StreamScreenViewModel @Inject constructor(
         .distinctUntilChanged()
 
     fun enableP2p() = torrentSettings.setP2pEnabled(true)
+
+    suspend fun enqueueCatalogDownload(stream: Stream): String? =
+        catalogDownloads.enqueue(
+            profileId = playbackProfileId,
+            stream = stream,
+            title = episodeName?.takeIf { it.isNotBlank() } ?: title,
+            contentId = contentId?.takeIf { it.isNotBlank() } ?: videoId,
+            contentType = contentType,
+            contentName = contentName?.takeIf { it.isNotBlank() } ?: title,
+            videoId = videoId,
+            season = season,
+            episode = episode,
+            episodeTitle = episodeName?.takeIf { it.isNotBlank() } ?: title,
+            poster = poster
+        )
 
     private inline fun updateUiStateIfChanged(
         transform: (StreamScreenUiState) -> StreamScreenUiState

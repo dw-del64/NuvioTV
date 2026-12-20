@@ -38,11 +38,13 @@ import androidx.navigation.navArgument
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.core.party.PartyMedia
 import com.nuvio.tv.domain.model.ExperienceMode
+import com.nuvio.tv.domain.model.resolveContentLanguage
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.ui.screens.CatalogSeeAllScreen
 import com.nuvio.tv.ui.screens.ExperienceModeSelectionScreen
 import com.nuvio.tv.ui.screens.LayoutSelectionScreen
 import com.nuvio.tv.ui.screens.detail.MetaDetailsScreen
+import com.nuvio.tv.ui.screens.downloads.DownloadsScreen
 import com.nuvio.tv.ui.screens.home.HomeScreen
 import com.nuvio.tv.ui.screens.addon.AddonManagerScreen
 import com.nuvio.tv.ui.screens.addon.CatalogOrderScreen
@@ -548,6 +550,29 @@ private fun PlaybackNavHost(
                             contentLanguage = contentLanguage
                         )
                     )
+                },
+                onDownload = { meta, video ->
+                    val videoId = video?.id ?: meta.id
+                    navController.navigate(
+                        Screen.Stream.createRoute(
+                            videoId = videoId,
+                            contentType = meta.apiType,
+                            title = video?.title ?: meta.name,
+                            poster = video?.thumbnail ?: meta.poster,
+                            backdrop = meta.backdropUrl,
+                            logo = meta.logo,
+                            season = video?.season,
+                            episode = video?.episode,
+                            episodeName = video?.title,
+                            contentId = meta.id,
+                            contentName = meta.name,
+                            runtime = video?.runtime,
+                            manualSelection = true,
+                            returnToDetailOnBack = true,
+                            contentLanguage = meta.resolveContentLanguage(),
+                            downloadMode = true
+                        )
+                    )
                 }
             )
             }
@@ -646,6 +671,11 @@ private fun PlaybackNavHost(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
+                },
+                navArgument("downloadMode") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = "false"
                 }
             )
         ) { backStackEntry ->
@@ -1357,6 +1387,30 @@ private fun PlaybackNavHost(
                             entryEpisodeFocus = DetailEntryEpisodeFocus(info.videoId, info.season, info.episode)
                         )
                     )
+                }
+            )
+        }
+
+        rootComposable(Screen.Downloads.route) {
+            DownloadsScreen(
+                onPlay = { download ->
+                    download.uri?.let { uri ->
+                        navController.navigate(
+                            Screen.Player.createRoute(
+                                streamUrl = uri.toString(),
+                                title = download.title,
+                                contentId = download.contentId,
+                                contentType = download.contentType,
+                                contentName = download.contentName,
+                                poster = download.poster,
+                                videoId = download.videoId,
+                                season = download.season,
+                                episode = download.episode,
+                                episodeTitle = download.episodeTitle,
+                                filename = download.title
+                            )
+                        )
+                    }
                 }
             )
         }

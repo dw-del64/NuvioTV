@@ -40,6 +40,7 @@ import java.util.WeakHashMap
 import com.nuvio.tv.ui.screens.detail.MetaDetailsScreen
 import com.nuvio.tv.ui.screens.tmdb.TmdbEntityBrowseScreen
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.domain.model.resolveContentLanguage
 
 internal const val DETAIL_CHILD_IDLE = "detail_child_idle"
 
@@ -270,6 +271,28 @@ internal fun DetailChildHost(
                                 videoId, contentType, contentId, title, poster, backdrop, logo,
                                 season, episode, episodeName, genres, year, runtime, contentLanguage,
                                 startFromBeginning = true
+                            )
+                        },
+                        onDownload = { meta, video ->
+                            parentNavController.navigate(
+                                Screen.Stream.createRoute(
+                                    videoId = video?.id ?: meta.id,
+                                    contentType = meta.apiType,
+                                    title = video?.title ?: meta.name,
+                                    poster = video?.thumbnail ?: meta.poster,
+                                    backdrop = meta.backdropUrl,
+                                    logo = meta.logo,
+                                    season = video?.season,
+                                    episode = video?.episode,
+                                    episodeName = video?.title,
+                                    contentId = meta.id,
+                                    contentName = meta.name,
+                                    runtime = video?.runtime,
+                                    manualSelection = true,
+                                    returnToDetailOnBack = true,
+                                    contentLanguage = meta.resolveContentLanguage(),
+                                    downloadMode = true
+                                )
                             )
                         }
                     )

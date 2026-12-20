@@ -520,6 +520,7 @@ fun EpisodesRow(
     onEpisodeClick: (Video) -> Unit,
     canPlayEpisode: (Video) -> Boolean = { true },
     onEpisodeManualPlayClick: (Video) -> Unit = onEpisodeClick,
+    onDownload: ((Video) -> Unit)? = null,
     onEpisodeStartFromBeginningClick: (Video) -> Unit = onEpisodeClick,
     onToggleEpisodeWatched: (Video) -> Unit,
     onMarkEpisodeRewatched: (Video) -> Unit = {},
@@ -800,6 +801,12 @@ fun EpisodesRow(
                 optionsEpisode = null
             },
             showPlayManually = showManualPlayOption && canPlayEpisode(selectedEpisode),
+            onDownload = onDownload?.let { download ->
+                {
+                    download(selectedEpisode)
+                    optionsEpisode = null
+                }
+            },
             onToggleWatched = {
                 onToggleEpisodeWatched(selectedEpisode)
                 optionsEpisode = null

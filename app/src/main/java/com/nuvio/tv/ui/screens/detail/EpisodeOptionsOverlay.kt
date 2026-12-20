@@ -120,6 +120,7 @@ internal fun EpisodeOptionsOverlay(
     onPlay: () -> Unit,
     isPlayEnabled: Boolean = true,
     onStartFromBeginning: () -> Unit = {},
+    onDownload: (() -> Unit)? = null,
     onOpenEpisodeComments: () -> Unit = {},
     showOpenEpisodeComments: Boolean = false,
     onPlayManually: () -> Unit = {},
@@ -306,6 +307,14 @@ internal fun EpisodeOptionsOverlay(
                 EpisodeOverlayAction(
                     label = stringResource(R.string.play_manually),
                     onClick = onPlayManually
+                )
+            )
+        }
+        onDownload?.let { download ->
+            add(
+                EpisodeOverlayAction(
+                    label = stringResource(R.string.downloads_download_episode),
+                    onClick = download
                 )
             )
         }
