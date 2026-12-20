@@ -1227,11 +1227,11 @@ open class MainActivity : ComponentActivity() {
                         discoverLocation,
                     ) {
                         val pages = mapOf(
-                            MenuFeatureState.HOME to DrawerItem(Screen.Home.route, strNavHome, Icons.Default.Home),
+                            MenuFeatureState.HOME to DrawerItem(Screen.Home.route, strNavHome, icon = Icons.Default.Home),
                             MenuFeatureState.SEARCH to DrawerItem(Screen.Search.route, strNavSearch, iconRes = R.raw.sidebar_search),
                             MenuFeatureState.LIBRARY to DrawerItem(Screen.Library.route, strNavLibrary, iconRes = R.raw.sidebar_library),
-                            MenuFeatureState.DISCOVER to DrawerItem(Screen.Discover.route, strNavDiscover, Icons.Default.Explore),
-                            MenuFeatureState.DOWNLOADS to DrawerItem(Screen.Downloads.route, strNavDownloads, Icons.Default.Download)
+                            MenuFeatureState.DISCOVER to DrawerItem(Screen.Discover.route, strNavDiscover, icon = Icons.Default.Explore),
+                            MenuFeatureState.DOWNLOADS to DrawerItem(Screen.Downloads.route, strNavDownloads, icon = Icons.Default.Download)
                         )
                         buildList {
                             menuFeatures.order.filter { it in menuFeatures.enabled }.forEach { id ->

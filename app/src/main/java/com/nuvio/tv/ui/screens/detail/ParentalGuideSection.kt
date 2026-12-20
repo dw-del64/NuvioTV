@@ -99,6 +99,7 @@ fun ParentalGuideSection(entries: List<ParentalGuideEntry>) {
     }
 }
 
+@Composable
 private fun parentalSeverityColor(severity: String): Color = when (severity) {
     "severe" -> NuvioTheme.colors.Error
     "moderate" -> NuvioTheme.colors.Warning
