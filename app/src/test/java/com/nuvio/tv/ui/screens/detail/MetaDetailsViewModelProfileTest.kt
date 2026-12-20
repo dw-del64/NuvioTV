@@ -18,10 +18,12 @@ import com.nuvio.tv.data.local.WatchedItemsPreferences
 import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.data.local.watchedSeriesFactory
 import com.nuvio.tv.data.repository.MDBListRepository
+import com.nuvio.tv.data.repository.ParentalGuideRepository
 import com.nuvio.tv.data.simkl.SimklAuthRepository
 import com.nuvio.tv.data.simkl.SimklAuthState
 import com.nuvio.tv.data.simkl.SimklSyncRepository
 import com.nuvio.tv.data.simkl.SimklSyncState
+import com.nuvio.tv.data.simkl.SimklTrackingHistoryWriter
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MDBListSettings
 import com.nuvio.tv.domain.model.Meta
@@ -262,11 +264,13 @@ class MetaDetailsViewModelProfileTest {
                 every { showUnairedNextUp } returns MutableStateFlow(false)
                 every { nextUpFromFurthestEpisode } returns MutableStateFlow(false)
             },
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), profileManager,
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            mockk<ParentalGuideRepository>(relaxed = true), profileManager,
             mockk<MetaDetailsSessionState>(relaxed = true) { every { getNextToWatch(any(), any(), any(), any()) } returns null },
             holder, mockk(relaxed = true),
             mockk<SimklSyncRepository>(relaxed = true) { every { state } returns MutableStateFlow(SimklSyncState()) },
-            mockk(relaxed = true), SavedStateHandle(mapOf("itemId" to contentId, "itemType" to itemType))
+            mockk<SimklTrackingHistoryWriter>(relaxed = true),
+            SavedStateHandle(mapOf("itemId" to contentId, "itemType" to itemType))
         )
     }
 
