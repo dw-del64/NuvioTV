@@ -363,8 +363,13 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                         }
                         .distinctUntilChanged()
 
-                    combine(uiState, _currentLocaleTag, posterOverlay) { state, localeTag, overlay ->
-                        val displayState = state.withWatchedContentFiltered()
+                    combine(
+                        uiState,
+                        _currentLocaleTag,
+                        posterOverlay,
+                        fullyWatchedSeriesIds.fullyWatchedSeriesIds
+                    ) { state, localeTag, overlay, watchedSeriesIds ->
+                        val displayState = state.withWatchedContentFiltered(watchedSeriesIds)
                         ModernHomePresentationInput(
                             homeRows = displayState.homeRows,
                             catalogRows = displayState.catalogRows,

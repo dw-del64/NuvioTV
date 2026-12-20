@@ -286,11 +286,16 @@ fun homeItemStatusKey(itemId: String, itemType: String): String {
     return "${itemType.lowercase()}|$itemId"
 }
 
-internal fun HomeUiState.withWatchedContentFiltered(): HomeUiState {
+internal fun HomeUiState.withWatchedContentFiltered(watchedSeriesIds: Set<String> = emptySet()): HomeUiState {
     if (!hideWatchedContent) return this
     fun com.nuvio.tv.domain.model.CatalogRow.withoutWatchedItems() =
         copy(items = items.filterNot { item ->
-            movieWatchedStatus[homeItemStatusKey(item.id, item.apiType)] == true
+            val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                item.apiType.equals("tv", ignoreCase = true) ||
+                item.apiType.equals("show", ignoreCase = true) ||
+                item.apiType.equals("anime", ignoreCase = true)
+            if (isSeries) item.id in watchedSeriesIds
+            else movieWatchedStatus[homeItemStatusKey(item.id, item.apiType)] == true
         })
 
     return copy(
@@ -299,7 +304,12 @@ internal fun HomeUiState.withWatchedContentFiltered(): HomeUiState {
             if (row is HomeRow.Catalog) HomeRow.Catalog(row.row.withoutWatchedItems()) else row
         },
         heroItems = heroItems.filterNot { item ->
-            movieWatchedStatus[homeItemStatusKey(item.id, item.apiType)] == true
+            val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                item.apiType.equals("tv", ignoreCase = true) ||
+                item.apiType.equals("show", ignoreCase = true) ||
+                item.apiType.equals("anime", ignoreCase = true)
+            if (isSeries) item.id in watchedSeriesIds
+            else movieWatchedStatus[homeItemStatusKey(item.id, item.apiType)] == true
         }
     )
 }

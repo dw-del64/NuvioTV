@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -66,6 +68,29 @@ class HomePosterWatchedTest {
             true,
             viewModel._uiState.value.movieWatchedStatus[homeItemStatusKey(VIDEO_ID, "youtube")]
         )
+    }
+
+    @Test
+    fun `hide watched removes fully watched series and watched movies from Home rows and hero`() {
+        val watchedMovie = youtubeVideo().copy(id = "tt-movie", rawType = "movie")
+        val watchedSeries = youtubeVideo().copy(id = "tt-series", rawType = "series")
+        val unwatchedSeries = youtubeVideo().copy(id = "tt-new", rawType = "series")
+        val row = youtubeRow().copy(items = listOf(watchedMovie, watchedSeries, unwatchedSeries))
+        val state = HomeUiState(
+            hideWatchedContent = true,
+            catalogRows = listOf(row),
+            heroItems = listOf(watchedMovie, watchedSeries, unwatchedSeries),
+            movieWatchedStatus = mapOf(homeItemStatusKey("tt-movie", "movie") to true)
+        )
+
+        val filtered = state.withWatchedContentFiltered(setOf("tt-series"))
+
+        assertTrue(filtered.catalogRows.single().items.none { it.id == "tt-movie" })
+        assertTrue(filtered.catalogRows.single().items.none { it.id == "tt-series" })
+        assertFalse(filtered.catalogRows.single().items.none { it.id == "tt-new" })
+        assertTrue(filtered.heroItems.none { it.id == "tt-movie" })
+        assertTrue(filtered.heroItems.none { it.id == "tt-series" })
+        assertTrue(filtered.heroItems.any { it.id == "tt-new" })
     }
 
     private fun watchProgressRepository(watchedIds: Set<String>) = mockk<WatchProgressRepository>(relaxed = true) {

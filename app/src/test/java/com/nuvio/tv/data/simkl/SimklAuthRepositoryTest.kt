@@ -16,7 +16,7 @@ class SimklAuthRepositoryTest {
         val harness = Harness(
             response(
                 200,
-                """{"result":"OK","device_code":"DEVICE_CODE","user_code":"A1B2C","verification_uri":"https://simkl.com/pin","expires_in":900,"interval":5}"""
+                """{"result":"OK","device_code":"DEVICE_CODE","user_code":"A1B2C","verification_uri":"https://simkl.com/pin","verification_uri_complete":"https://simkl.com/pin/A1B2C","expires_in":900,"interval":5}"""
             )
         )
 
@@ -24,6 +24,7 @@ class SimklAuthRepositoryTest {
 
         assertEquals("A1B2C", session.userCode)
         assertEquals("https://simkl.com/pin", session.verificationUri)
+        assertEquals("https://simkl.com/pin/A1B2C", session.verificationUriComplete)
         assertEquals(900_000L, session.expiresAtEpochMs)
         assertEquals(5, session.intervalSeconds)
         assertEquals(SimklConnectionMode.AWAITING_APPROVAL, harness.storage.state.value.mode)

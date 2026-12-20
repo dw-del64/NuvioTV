@@ -38,6 +38,9 @@ class SimklAuthRepository(
         val verificationUri = (payload.verificationUri ?: payload.verificationUrl)
             ?.trim()
             ?.takeIf(String::isNotBlank)
+        val verificationUriComplete = (
+            payload.verificationUriComplete ?: payload.verificationUrlComplete
+        )?.trim()?.takeIf(String::isNotBlank)
         val expiresIn = payload.expiresIn?.takeIf { it > 0L }
         val interval = payload.interval?.coerceAtLeast(1)
         if (payload.result != "OK" || userCode == null || verificationUri == null || expiresIn == null || interval == null) {
@@ -46,6 +49,7 @@ class SimklAuthRepository(
         val session = SimklPinSession(
             userCode = userCode,
             verificationUri = verificationUri,
+            verificationUriComplete = verificationUriComplete,
             expiresAtEpochMs = nowEpochMs() + expiresIn * 1_000L,
             intervalSeconds = interval
         )

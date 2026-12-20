@@ -78,7 +78,10 @@ fun HomeScreen(
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> }
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val displayUiState = remember(uiState) { uiState.withWatchedContentFiltered() }
+    val watchedSeriesIds by viewModel.fullyWatchedSeriesIds.fullyWatchedSeriesIds.collectAsStateWithLifecycle()
+    val displayUiState = remember(uiState, watchedSeriesIds) {
+        uiState.withWatchedContentFiltered(watchedSeriesIds)
+    }
 
     // Home was the only major screen without a lifecycle observer, so nothing ever told it to
     // look at its catalogs again.

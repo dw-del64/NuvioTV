@@ -23,6 +23,7 @@ enum class SimklAuthError {
 data class SimklPinSession(
     val userCode: String,
     val verificationUri: String,
+    val verificationUriComplete: String? = null,
     val expiresAtEpochMs: Long,
     val intervalSeconds: Int
 )
@@ -90,6 +91,8 @@ internal data class SimklPinResponse(
     @SerialName("user_code") val userCode: String? = null,
     @SerialName("verification_uri") val verificationUri: String? = null,
     @SerialName("verification_url") val verificationUrl: String? = null,
+    @SerialName("verification_uri_complete") val verificationUriComplete: String? = null,
+    @SerialName("verification_url_complete") val verificationUrlComplete: String? = null,
     @SerialName("expires_in") val expiresIn: Long? = null,
     val interval: Int? = null,
     @SerialName("access_token") val accessToken: String? = null
