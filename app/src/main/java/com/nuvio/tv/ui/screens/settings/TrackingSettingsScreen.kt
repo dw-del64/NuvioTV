@@ -358,7 +358,9 @@ fun TrackingSettingsContent(
         SettingsSingleChoiceDialog(
             title = stringResource(R.string.trakt_library_source_dialog_title),
             subtitle = stringResource(R.string.tracking_library_source_dialog_subtitle),
-            options = trackingState.availableLibrarySourceModes.map { mode ->
+            options = trackingState.availableLibrarySourceModes
+                .filterNot { it == LibrarySourceMode.TRAKT || it == LibrarySourceMode.MDBLIST }
+                .map { mode ->
                 SettingsPickerOption(mode, librarySourceLabel(mode))
             },
             selectedValue = trackingState.librarySourceMode,
@@ -376,7 +378,9 @@ fun TrackingSettingsContent(
         SettingsSingleChoiceDialog(
             title = stringResource(R.string.trakt_watch_progress_dialog_title),
             subtitle = stringResource(R.string.tracking_watch_progress_dialog_subtitle),
-            options = trackingState.availableWatchProgressSources.map { source ->
+            options = trackingState.availableWatchProgressSources
+                .filterNot { it == WatchProgressSource.TRAKT || it == WatchProgressSource.MDBLIST }
+                .map { source ->
                 SettingsPickerOption(source, watchProgressSourceLabel(source))
             },
             selectedValue = trackingState.watchProgressSource,
@@ -424,10 +428,6 @@ fun TrackingSettingsContent(
             title = stringResource(R.string.trakt_more_like_this_source_dialog_title),
             subtitle = stringResource(R.string.trakt_more_like_this_source_dialog_subtitle),
             options = listOf(
-                SettingsPickerOption(
-                    MoreLikeThisSourcePreference.TRAKT,
-                    stringResource(R.string.trakt_more_like_this_source_trakt)
-                ),
                 SettingsPickerOption(
                     MoreLikeThisSourcePreference.TMDB,
                     stringResource(R.string.trakt_more_like_this_source_tmdb)
