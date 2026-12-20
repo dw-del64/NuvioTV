@@ -68,6 +68,9 @@ internal class LibraryViewModelTestFixture(sorter: TrackingLibrarySorter? = null
             every { lastSelectedList } returns flowOf(null)
             every { lastSelectedType } returns flowOf(null)
         },
+        userRatingsDataStore = mockk<com.nuvio.tv.data.local.UserRatingsDataStore>(relaxed = true) {
+            every { observeAll() } returns flowOf(emptyMap())
+        },
         authManager = mockk<AuthManager> { every { authState } returns MutableStateFlow(AuthState.SignedOut) },
         trackingProviderRegistry = TrackingLibraryProviderRegistry(setOf(provider)),
         watchProgressRepository = mockk<WatchProgressRepository> { every { observeWatchedMovieIds() } returns watchedMovies },
