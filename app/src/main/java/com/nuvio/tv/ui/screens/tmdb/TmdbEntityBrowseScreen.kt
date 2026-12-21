@@ -231,7 +231,8 @@ private fun TmdbEntityBrowseContent(
 
     val backgroundRequest = rememberBackgroundRequest(
         data = data,
-        sourceType = sourceType
+        sourceType = sourceType,
+        rails = visibleRails
     )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -343,17 +344,18 @@ private fun TmdbEntityBrowseContent(
 @Composable
 private fun rememberBackgroundRequest(
     data: TmdbEntityBrowseData,
-    sourceType: String
+    sourceType: String,
+    rails: List<TmdbEntityRail>
 ) : ImageRequest? {
     val context = LocalContext.current
-    return remember(context, data, sourceType) {
-        val backgroundItem = visibleRails.firstOrNull {
+    return remember(context, data, sourceType, rails) {
+        val backgroundItem = rails.firstOrNull {
             it.mediaType == if (sourceType.trim().equals("movie", ignoreCase = true)) {
                 TmdbEntityMediaType.MOVIE
             } else {
                 TmdbEntityMediaType.TV
             }
-        }?.items?.firstOrNull()?.background ?: visibleRails.firstOrNull()?.items?.firstOrNull()?.background
+        }?.items?.firstOrNull()?.background ?: rails.firstOrNull()?.items?.firstOrNull()?.background
         backgroundItem?.let {
             ImageRequest.Builder(context)
                 .data(it)
