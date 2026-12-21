@@ -105,6 +105,7 @@ data class FolderTab(
     val isLoading: Boolean = true,
     val error: String? = null,
     val isAllTab: Boolean = false
+    val sourceCatalogItems: List<MetaPreview>? = null
 )
 
 data class FolderDetailGridFocusState(
@@ -216,14 +217,18 @@ class FolderDetailViewModel @Inject constructor(
                 _uiState.update { state ->
                     val filteredTabs = state.tabs.map { tab ->
                         val row = tab.catalogRow ?: return@map tab
+                        val sourceItems = tab.sourceCatalogItems ?: row.items
                         val items = if (enabled) {
-                            row.items.filterNot { item ->
+                            sourceItems.filterNot { item ->
                                 state.movieWatchedStatus[
                                     com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
                                 ] == true
                             }
-                        } else row.items
-                        tab.copy(catalogRow = row.copy(items = items))
+                        } else sourceItems
+                        tab.copy(
+                            sourceCatalogItems = sourceItems,
+                            catalogRow = row.copy(items = items)
+                        )
                     }
                     state.copy(hideWatchedContent = enabled, tabs = filteredTabs)
                 }
@@ -254,9 +259,13 @@ class FolderDetailViewModel @Inject constructor(
                     val filteredTabs = if (s.hideWatchedContent) {
                         s.tabs.map { tab ->
                             val row = tab.catalogRow ?: return@map tab
-                            tab.copy(catalogRow = row.copy(items = row.items.filterNot { item ->
+                            val sourceItems = tab.sourceCatalogItems ?: row.items
+                            tab.copy(
+                    sourceCatalogItems = sourceItems,
+                    catalogRow = row.copy(items = sourceItems.filterNot { item ->
                     newStatus[com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)] == true
-                            }))
+                    })
+                            )
                         }
                     } else s.tabs
                     s.copy(movieWatchedStatus = newStatus, tabs = filteredTabs)

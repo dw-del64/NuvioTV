@@ -139,7 +139,15 @@ class SearchViewModel @Inject constructor(
         posterOptions.bind(viewModelScope)
         viewModelScope.launch {
             watchProgressRepository.observeWatchedMovieIds()
-                .collect { ids -> _watchedMovieIds.value = ids }
+                .collect { ids ->
+                    _watchedMovieIds.value = ids
+                    scheduleCatalogRowsUpdate()
+                }
+        }
+        viewModelScope.launch {
+            watchedSeriesStateHolder.fullyWatchedSeriesIds.collect { ids ->
+                scheduleCatalogRowsUpdate()
+            }
         }
         viewModelScope.launch {
             layoutPreferenceDataStore.discoverLocation.distinctUntilChanged().collectLatest { location ->
@@ -205,6 +213,7 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.hideWatchedContent.collectLatest { enabled ->
                 _uiState.update { it.copy(hideWatchedContent = enabled) }
+                scheduleCatalogRowsUpdate()
             }
         }
         viewModelScope.launch {

@@ -90,6 +90,14 @@ class RatingViewModel @Inject constructor(
                     val mediaKey = media.stableKey
                     val shouldRetryHistory = pendingHistorySyncProviders[mediaKey]?.isNotEmpty() == true
                     val shouldWriteHistory = shouldSyncHistory || shouldRetryHistory
+                    if (shouldWriteHistory) {
+                        val pendingProviders = pendingHistorySyncProviders.getOrPut(mediaKey) {
+                            historyWriters.writers()
+                                .map { it.providerId }
+                                .filterTo(mutableSetOf()) { trackingProviders.isAuthenticated(it) }
+                        }
+                        if (pendingProviders.isEmpty()) pendingHistorySyncProviders.remove(mediaKey)
+                    }
                     val itemType = when (media.kind) {
                         TrackingMediaKind.MOVIE -> "movie"
                         TrackingMediaKind.SHOW, TrackingMediaKind.ANIME -> "series"
