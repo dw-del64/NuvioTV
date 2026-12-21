@@ -1236,9 +1236,8 @@ class MetaDetailsViewModel @Inject constructor(
         if (imdbId != null && imdbId == parentalGuideImdbId) return
         parentalGuideJob?.cancel()
         parentalGuideImdbId = imdbId
-        val enabled = imdbId != null
-        _uiState.update { it.copy(parentalGuide = emptyList(), parentalGuidePending = enabled) }
-        if (!enabled) return
+        _uiState.update { it.copy(parentalGuide = emptyList(), parentalGuidePending = imdbId != null) }
+        if (imdbId == null) return
         parentalGuideJob = viewModelScope.launch {
             val entries = parentalGuideRepository.getParentalGuide(imdbId!!)?.rankedEntries().orEmpty()
             _uiState.update { it.copy(parentalGuide = entries, parentalGuidePending = false) }
