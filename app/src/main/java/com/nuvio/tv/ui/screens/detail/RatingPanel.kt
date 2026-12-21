@@ -114,7 +114,7 @@ internal fun RatingPanel(
     var saving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
     val starsFocusRequester = remember { FocusRequester() }
-    val canSave = !saving && value in 1..10 && value != current
+    val canSave = !saving && value in 1..10 && (value != current || saveFailed)
 
     LaunchedEffect(current) {
         if (!edited) value = current ?: 0

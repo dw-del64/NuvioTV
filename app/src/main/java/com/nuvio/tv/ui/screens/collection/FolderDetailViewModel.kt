@@ -217,7 +217,8 @@ class FolderDetailViewModel @Inject constructor(
                 _uiState.update { state ->
                     val filteredTabs = state.tabs.map { tab ->
                         val row = tab.catalogRow ?: return@map tab
-                        val sourceItems = tab.sourceCatalogItems ?: row.items
+                        val sourceItems = ((tab.sourceCatalogItems ?: emptyList()) + row.items)
+                            .distinctBy { item -> "${item.apiType}:${item.id}" }
                         val items = if (enabled) {
                             sourceItems.filterNot { item ->
                                 state.movieWatchedStatus[
@@ -259,7 +260,8 @@ class FolderDetailViewModel @Inject constructor(
                     val filteredTabs = if (s.hideWatchedContent) {
                         s.tabs.map { tab ->
                             val row = tab.catalogRow ?: return@map tab
-                            val sourceItems = tab.sourceCatalogItems ?: row.items
+                            val sourceItems = ((tab.sourceCatalogItems ?: emptyList()) + row.items)
+                                .distinctBy { item -> "${item.apiType}:${item.id}" }
                             tab.copy(
                     sourceCatalogItems = sourceItems,
                     catalogRow = row.copy(items = sourceItems.filterNot { item ->
