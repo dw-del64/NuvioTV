@@ -125,6 +125,7 @@ fun buildTrackingMediaReference(
     videoId: String? = null,
     title: String? = null,
     releaseInfo: String? = null,
+    posterUrl: String? = null,
     seasonNumber: Int? = null,
     episodeNumber: Int? = null,
     episodeTitle: String? = null
@@ -142,7 +143,8 @@ fun buildTrackingMediaReference(
             contentId = parentMetaId.trim(),
             contentType = contentType.trim(),
             videoId = videoId?.trim()?.takeIf(String::isNotBlank)
-        )
+        ),
+        posterUrl = posterUrl?.trim()?.takeIf(String::isNotBlank)
     )
 }
 

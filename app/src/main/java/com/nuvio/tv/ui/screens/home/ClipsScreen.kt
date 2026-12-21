@@ -47,6 +47,11 @@ private data class ClipCandidate(
     val addonBaseUrl: String
 )
 
+private val globallyPlayedClipIds = mutableSetOf<String>()
+
+private fun clipCandidateKey(item: MetaPreview): String =
+    "${item.apiType.lowercase()}:${item.id}"
+
 private fun isYouTubeTrailerUrl(url: String): Boolean =
     url.contains("youtube.com", ignoreCase = true) || url.contains("youtu.be", ignoreCase = true)
 
@@ -58,8 +63,9 @@ fun ClipsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val watchedSeriesIds by viewModel.fullyWatchedSeriesIds.fullyWatchedSeriesIds.collectAsState()
     var candidateIndex by remember { mutableIntStateOf(0) }
-    val playedClipIds = remember { mutableStateOf(mutableSetOf<String>()) }
-    val candidates = remember(uiState.catalogRows, uiState.movieWatchedStatus, watchedSeriesIds) {
+    var playedClipRevision by remember { mutableIntStateOf(0) }
+    val playedClipIds = remember { mutableStateOf(globallyPlayedClipIds) }
+    val allCandidates = remember(uiState.catalogRows, uiState.movieWatchedStatus, watchedSeriesIds) {
         uiState.catalogRows.asSequence()
             .flatMap { row -> row.items.asSequence().map { row to it } }
             .filterNot { (_, item) ->
@@ -84,12 +90,18 @@ fun ClipsScreen(
             .shuffled(Random(System.currentTimeMillis()))
             .toList()
     }
+    val candidates = remember(allCandidates, playedClipRevision) {
+        allCandidates.filterNot { candidate ->
+            clipCandidateKey(candidate.item) in globallyPlayedClipIds
+        }.ifEmpty { allCandidates }
+    }
     val candidate = candidates.getOrNull(candidateIndex)
     fun advanceClip() {
         if (candidates.isEmpty()) return
-        candidate?.item?.id?.let(playedClipIds.value::add)
+        candidate?.item?.let { playedClipIds.value.add(clipCandidateKey(it)) }
+        playedClipRevision++
         val available = candidates.indices.filter { index ->
-            candidates[index].item.id !in playedClipIds.value
+            clipCandidateKey(candidates[index].item) !in playedClipIds.value
         }
         candidateIndex = if (available.isEmpty()) {
             playedClipIds.value.clear()
@@ -100,6 +112,7 @@ fun ClipsScreen(
     }
     var directVideoUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
     var directAudioUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
+    var clipRetryRequestedForKey by remember { mutableStateOf<String?>(null) }
     val videoUrl = directVideoUrl ?: candidate?.let { viewModel.trailerPreviewUrlsState[it.item.id] }
         ?.takeIf(String::isNotBlank)
     val audioUrl = directAudioUrl ?: candidate?.let { viewModel.trailerPreviewAudioUrlsState[it.item.id] }
@@ -108,8 +121,17 @@ fun ClipsScreen(
     LaunchedEffect(candidates.map { it.item.id to it.item.apiType }) {
         candidateIndex = 0
     }
+    LaunchedEffect(allCandidates, playedClipRevision) {
+        if (allCandidates.isNotEmpty() &&
+            allCandidates.none { candidate -> clipCandidateKey(candidate.item) !in globallyPlayedClipIds }
+        ) {
+            globallyPlayedClipIds.clear()
+            playedClipRevision++
+        }
+    }
     LaunchedEffect(candidate?.item?.id) {
-        candidate?.item?.id?.let(playedClipIds.value::add)
+        clipRetryRequestedForKey = null
+        candidate?.item?.let { playedClipIds.value.add(clipCandidateKey(it)) }
     }
     LaunchedEffect(candidate?.item?.id, candidate?.item?.apiType) {
         val item = candidate?.item ?: return@LaunchedEffect
@@ -173,7 +195,14 @@ fun ClipsScreen(
                 videoUrl = url,
                 audioUrl = audioUrl,
                 muted = true,
-                onEnded = ::advanceClip
+                onEnded = ::advanceClip,
+                onError = {
+                    val retryKey = "${candidate?.item?.let(::clipCandidateKey).orEmpty()}|$url"
+                    if (clipRetryRequestedForKey != retryKey) {
+                        clipRetryRequestedForKey = retryKey
+                        advanceClip()
+                    }
+                }
             )
         }
     }
@@ -192,6 +221,12 @@ fun ClipsScreen(
             .padding(NuvioTheme.spacing.xxxl),
         contentAlignment = Alignment.BottomStart
     ) {
+        Text(
+            text = stringResource(R.string.clips_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = NuvioTheme.colors.TextPrimary,
+            modifier = Modifier.align(Alignment.TopStart)
+        )
         candidate?.item?.backdropUrl?.takeIf(String::isNotBlank)?.let { backdrop ->
             AsyncImage(
                 model = backdrop,

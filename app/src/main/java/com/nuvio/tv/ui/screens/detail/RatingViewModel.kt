@@ -13,6 +13,9 @@ import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingRatings
 import com.nuvio.tv.core.tracking.TrackingMediaKind
+import com.nuvio.tv.core.tracking.TrackingHistoryItem
+import com.nuvio.tv.core.tracking.TrackingHistoryWriterRegistry
+import com.nuvio.tv.core.tracking.TrackingProviderRegistry
 import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.WatchProgress
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -35,17 +39,22 @@ data class UserRatingState(val rating: Int? = null) {
         get() = true
 }
 
-data class RatingResult(val saved: Boolean, val removed: Boolean)
+data class RatingResult(val saved: Boolean, val removed: Boolean, val syncFailed: Boolean = false)
 
 @HiltViewModel
 class RatingViewModel @Inject constructor(
     private val ratings: UserRatingsDataStore,
     private val trackingRatings: TrackingRatings,
     private val watchProgressRepository: WatchProgressRepository,
-    private val libraryRepository: LibraryRepository
+    private val libraryRepository: LibraryRepository,
+    private val historyWriters: TrackingHistoryWriterRegistry,
+    private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
+    private val trackingProviders: TrackingProviderRegistry
 ) : ViewModel() {
     private val _results = MutableSharedFlow<RatingResult>(extraBufferCapacity = 1)
     val results: SharedFlow<RatingResult> = _results.asSharedFlow()
+    private val pendingHistorySyncProviders =
+        mutableMapOf<String, MutableSet<com.nuvio.tv.core.tracking.TrackingProviderId>>()
 
     fun observe(media: TrackingMediaReference): Flow<UserRatingState> =
         ratings.observe(media).let { flow -> flow.map(::UserRatingState) }
@@ -55,21 +64,50 @@ class RatingViewModel @Inject constructor(
         rating: Int?
     ) {
         viewModelScope.launch {
-            val saved = try {
-                ratings.rate(media, rating)
+            var saved = false
+            var syncFailed = false
+            try {
+                val previousRating = runCatching { ratings.observe(media).first() }.getOrNull()
+                saved = runCatching { ratings.rate(media, rating); true }.getOrDefault(false)
+                if (!saved) {
+                    _results.emit(RatingResult(saved = false, removed = rating == null, syncFailed = false))
+                    return@launch
+                }
+                val ratingSource = trackingRatings.source.value
+                if (ratingSource != null && trackingProviders.isAuthenticated(ratingSource)) {
+                    val ratingSynced = runCatching {
+                        trackingRatings.rate(media, rating)
+                    }.getOrDefault(false)
+                    if (!ratingSynced) syncFailed = true
+                }
                 if (rating != null) {
-                    trackingRatings.rate(media, rating)
                     val contentId = media.catalog?.contentId
                         ?: media.ids.imdb
                         ?: media.ids.tmdb?.toString()
                         ?: media.ids.simkl?.toString()
                         ?: media.stableKey
+                    val alreadyWatched = runCatching {
+                        watchProgressRepository.getProgress(contentId).first()
+                            ?.progressPercent?.let { it >= 100f } == true
+                    }.getOrDefault(false)
+                    val shouldSyncHistory = previousRating == null && !alreadyWatched
+                    val mediaKey = media.stableKey
+                    val shouldRetryHistory = pendingHistorySyncProviders[mediaKey]?.isNotEmpty() == true
+                    val shouldWriteHistory = shouldSyncHistory || shouldRetryHistory
+                    if (shouldWriteHistory) {
+                        val pendingProviders = pendingHistorySyncProviders.getOrPut(mediaKey) {
+                            historyWriters.writers()
+                                .map { it.providerId }
+                                .filterTo(mutableSetOf()) { trackingProviders.isAuthenticated(it) }
+                        }
+                        if (pendingProviders.isEmpty()) pendingHistorySyncProviders.remove(mediaKey)
+                    }
                     val itemType = when (media.kind) {
                         TrackingMediaKind.MOVIE -> "movie"
                         TrackingMediaKind.SHOW, TrackingMediaKind.ANIME -> "series"
                     }
                     val now = System.currentTimeMillis()
-                    if (media.kind == TrackingMediaKind.MOVIE) {
+                    if (media.kind == TrackingMediaKind.MOVIE && shouldSyncHistory) {
                         watchProgressRepository.markAsCompleted(
                             WatchProgress(
                                 contentId = contentId,
@@ -86,7 +124,8 @@ class RatingViewModel @Inject constructor(
                                 duration = 1,
                                 lastWatched = now,
                                 progressPercent = 100f
-                            )
+                                ),
+                                broadcastTrackingHistory = false
                         )
                     }
                     val input = LibraryEntryInput(
@@ -105,12 +144,37 @@ class RatingViewModel @Inject constructor(
                     if (snapshot.listMembership.values.none { it }) {
                         libraryRepository.toggleDefault(input)
                     }
+                    if (media.kind == TrackingMediaKind.MOVIE) {
+                        if (shouldWriteHistory) {
+                            val activeProfileId = profileManager.activeProfileId.value
+                            val pendingProviders = pendingHistorySyncProviders.getOrPut(mediaKey) {
+                                historyWriters.writers()
+                                    .map { it.providerId }
+                                    .filterTo(mutableSetOf()) { trackingProviders.isAuthenticated(it) }
+                            }
+                            for (writer in historyWriters.writers()) {
+                                if (writer.providerId !in pendingProviders) continue
+                                if (!trackingProviders.isAuthenticated(writer.providerId)) continue
+                                val result = runCatching {
+                                    writer.addToHistory(
+                                        activeProfileId,
+                                        listOf(TrackingHistoryItem(media = media, watchedAtEpochMs = now))
+                                    )
+                                }.getOrDefault(com.nuvio.tv.core.tracking.TrackingMutationResult(attemptedCount = 1, notFoundCount = 1))
+                                if (result.isComplete) {
+                                    pendingProviders.remove(writer.providerId)
+                                } else {
+                                    syncFailed = true
+                                }
+                            }
+                            if (pendingProviders.isEmpty()) pendingHistorySyncProviders.remove(mediaKey)
+                        }
+                    }
                 }
-                true
             } catch (_: Throwable) {
-                false
+                syncFailed = true
             }
-            _results.emit(RatingResult(saved = saved, removed = rating == null))
+            _results.emit(RatingResult(saved = saved, removed = rating == null, syncFailed = syncFailed))
         }
     }
 }

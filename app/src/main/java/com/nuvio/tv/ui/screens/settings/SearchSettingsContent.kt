@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -22,28 +23,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
-import com.nuvio.tv.data.local.SearchHistoryDataStore
 import com.nuvio.tv.ui.theme.NuvioTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 
 @HiltViewModel
-class SearchSettingsViewModel @Inject constructor(
-    private val searchHistory: SearchHistoryDataStore
-) : ViewModel() {
-    val recentSearches: Flow<List<String>> = searchHistory.recentSearches
-
-    fun clearHistory() {
-        viewModelScope.launch { searchHistory.clearRecentSearches() }
-    }
-}
+class SearchSettingsViewModel @Inject constructor() : ViewModel()
 
 @Composable
-fun SearchSettingsContent(
+internal fun SearchSettingsContent(
     initialFocusRequester: FocusRequester?,
     onSelectCategory: (SettingsCategory) -> Unit,
     viewModel: SearchSettingsViewModel = hiltViewModel()
@@ -52,16 +41,36 @@ fun SearchSettingsContent(
     val searchFocusRequester = remember { FocusRequester() }
     val options = listOf(
         SettingsCategory.APPEARANCE to "Appearance",
+        SettingsCategory.APPEARANCE to "Theme",
         SettingsCategory.LAYOUT to "Layout",
+        SettingsCategory.LAYOUT to "Hide Watched",
+        SettingsCategory.LAYOUT to "Hide Unreleased",
+        SettingsCategory.LAYOUT to "Poster Size",
         SettingsCategory.CONTENT_DISCOVERY to "Content Discovery",
+        SettingsCategory.CONTENT_DISCOVERY to "Discover",
         SettingsCategory.PLAYBACK to "Playback",
+        SettingsCategory.PLAYBACK to "Subtitles",
+        SettingsCategory.PLAYBACK to "Parental Guide",
+        SettingsCategory.PLAYBACK to "Audio",
+        SettingsCategory.PLAYBACK to "Buffer",
         SettingsCategory.MENU_FEATURES to "Pages",
+        SettingsCategory.MENU_FEATURES to "Page Order",
+        SettingsCategory.MENU_FEATURES to "Start Page",
         SettingsCategory.INTEGRATION to "Integrations",
+        SettingsCategory.INTEGRATION to "Debrid",
         SettingsCategory.TRACKING to "Tracking",
+        SettingsCategory.TRACKING to "Simkl",
+        SettingsCategory.TRACKING to "Trakt",
+        SettingsCategory.TRACKING to "MDBList",
+        SettingsCategory.TRACKING to "Ratings",
         SettingsCategory.VPN to "VPN",
         SettingsCategory.ADVANCED to "Advanced",
+        SettingsCategory.ADVANCED to "Network",
+        SettingsCategory.ADVANCED to "Profiles",
+        SettingsCategory.ADVANCED to "Debug",
         SettingsCategory.ABOUT to "About"
-    ).filter { (_, name) -> query.isBlank() || name.contains(query, ignoreCase = true) }
+    ).distinctBy { it.second.lowercase() }
+        .filter { (_, name) -> query.isBlank() || name.contains(query.trim(), ignoreCase = true) }
 
     Column(
         modifier = Modifier.fillMaxSize(),

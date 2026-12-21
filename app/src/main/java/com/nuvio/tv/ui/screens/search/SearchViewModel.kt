@@ -139,7 +139,15 @@ class SearchViewModel @Inject constructor(
         posterOptions.bind(viewModelScope)
         viewModelScope.launch {
             watchProgressRepository.observeWatchedMovieIds()
-                .collect { ids -> _watchedMovieIds.value = ids }
+                .collect { ids ->
+                    _watchedMovieIds.value = ids
+                    scheduleCatalogRowsUpdate()
+                }
+        }
+        viewModelScope.launch {
+            watchedSeriesStateHolder.fullyWatchedSeriesIds.collect { ids ->
+                scheduleCatalogRowsUpdate()
+            }
         }
         viewModelScope.launch {
             layoutPreferenceDataStore.discoverLocation.distinctUntilChanged().collectLatest { location ->
@@ -205,6 +213,7 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.hideWatchedContent.collectLatest { enabled ->
                 _uiState.update { it.copy(hideWatchedContent = enabled) }
+                scheduleCatalogRowsUpdate()
             }
         }
         viewModelScope.launch {
@@ -924,7 +933,7 @@ class SearchViewModel @Inject constructor(
             }
             val hiddenWatchedRows = if (_uiState.value.hideWatchedContent) {
                 val movieIds = _watchedMovieIds.value
-                val seriesIds = _watchedSeriesIds.value
+                val seriesIds = watchedSeriesIds.value
                 filteredRows.map { row ->
                     row.copy(items = row.items.filterNot { item ->
                         val isSeries = item.apiType.equals("series", ignoreCase = true) ||
@@ -1009,6 +1018,7 @@ class SearchViewModel @Inject constructor(
         )
         val selectedType = "all"
         val selectedGenre: String? = null
+        val addons = searchAddons()
 
         _uiState.update {
             it.copy(
@@ -1215,7 +1225,10 @@ class SearchViewModel @Inject constructor(
                                         rawType = if (mediaType == TmdbEntityMediaType.TV) "series" else "movie",
                                         items = tmdbPage.items,
                                         hasMore = tmdbPage.hasMore,
-                                        currentPage = page
+                                        currentPage = page,
+                                        supportsSkip = true,
+                                        skipStep = 1,
+                                        nextSkip = page + 1
                                     )
                                     NetworkResult.Success(row)
                                 } else {
@@ -1267,7 +1280,7 @@ class SearchViewModel @Inject constructor(
             }
             val hiddenWatched = if (state.hideWatchedContent) {
                 val movieIds = _watchedMovieIds.value
-                val seriesIds = _watchedSeriesIds.value
+                val seriesIds = watchedSeriesIds.value
                 deduped.filterNot { item ->
                     val isSeries = item.apiType.equals("series", ignoreCase = true) ||
                         item.apiType.equals("tv", ignoreCase = true) ||

@@ -88,6 +88,7 @@ import com.nuvio.tv.ui.components.PosterCardDefaults
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 
 @Composable
 fun TmdbEntityBrowseScreen(
@@ -137,6 +138,7 @@ fun TmdbEntityBrowseScreen(
                         sourceType = viewModel.sourceType,
                         watchedMovieIds = watchedMovieIds,
                         watchedSeriesIds = watchedSeriesIds,
+                        hideWatchedContent = viewModel.hideWatchedContent.collectAsStateWithLifecycle().value,
                         posterCardCornerRadiusDp = viewModel.posterCardCornerRadiusDp.collectAsStateWithLifecycle().value,
                         onNavigateToDetail = onNavigateToDetail,
                         onItemLongPress = { item ->
@@ -168,6 +170,7 @@ private fun TmdbEntityBrowseContent(
     sourceType: String,
     watchedMovieIds: Set<String>,
     watchedSeriesIds: Set<String>,
+    hideWatchedContent: Boolean = false,
     posterCardCornerRadiusDp: Int = 12,
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
@@ -193,6 +196,22 @@ private fun TmdbEntityBrowseContent(
     val posterCardStyle = PosterCardDefaults.Style.copy(
         cornerRadius = posterCardCornerRadiusDp.dp
     )
+    val visibleRails = remember(data, hideWatchedContent, watchedMovieIds, watchedSeriesIds) {
+        if (!hideWatchedContent) {
+            data.rails
+        } else {
+            data.rails.map { rail ->
+                rail.copy(items = rail.items.filterNot { item ->
+                    val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                        item.apiType.equals("tv", ignoreCase = true) ||
+                        item.apiType.equals("show", ignoreCase = true)
+                    if (isSeries) item.id in watchedSeriesIds else item.id in watchedMovieIds
+                })
+            }.filter { rail ->
+                rail.items.isNotEmpty() || rail.hasMore
+            }
+        }
+    }
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val localDensity = LocalDensity.current
     val focusedItemIndexByRail = remember { mutableMapOf<String, Int>() }
@@ -203,10 +222,10 @@ private fun TmdbEntityBrowseContent(
     var initialFocusRequested by rememberSaveable(data.header.id) { mutableStateOf(false) }
 
     // Bring the rail that owns the restored card into the column viewport before the row restore runs.
-    LaunchedEffect(restoreFocusToken, pendingRestoreRailKey, data.rails) {
+    LaunchedEffect(restoreFocusToken, pendingRestoreRailKey, visibleRails) {
         if (restoreFocusToken <= 0 || pendingRestoreItemId == null) return@LaunchedEffect
         val railKey = pendingRestoreRailKey ?: return@LaunchedEffect
-        val railIndex = data.rails.indexOfFirst {
+        val railIndex = visibleRails.indexOfFirst {
             "${it.mediaType.value}_${it.railType.value}" == railKey
         }
         if (railIndex < 0) return@LaunchedEffect
@@ -215,7 +234,8 @@ private fun TmdbEntityBrowseContent(
 
     val backgroundRequest = rememberBackgroundRequest(
         data = data,
-        sourceType = sourceType
+        sourceType = sourceType,
+        rails = visibleRails
     )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -230,7 +250,7 @@ private fun TmdbEntityBrowseContent(
             )
         }
 
-        if (data.rails.isEmpty()) {
+        if (visibleRails.isEmpty()) {
             EmptyScreenState(
                 title = stringResource(R.string.tmdb_entity_empty_title),
                 subtitle = stringResource(R.string.tmdb_entity_empty_subtitle),
@@ -277,7 +297,7 @@ private fun TmdbEntityBrowseContent(
                         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl)
                     ) {
                         itemsIndexed(
-                            items = data.rails,
+                            items = visibleRails,
                             key = { _, rail -> "${rail.mediaType.value}_${rail.railType.value}" }
                         ) { railIndex, rail ->
                             val railKey = "${rail.mediaType.value}_${rail.railType.value}"
@@ -327,17 +347,18 @@ private fun TmdbEntityBrowseContent(
 @Composable
 private fun rememberBackgroundRequest(
     data: TmdbEntityBrowseData,
-    sourceType: String
+    sourceType: String,
+    rails: List<TmdbEntityRail>
 ) : ImageRequest? {
     val context = LocalContext.current
-    return remember(context, data, sourceType) {
-        val backgroundItem = data.rails.firstOrNull {
+    return remember(context, data, sourceType, rails) {
+        val backgroundItem = rails.firstOrNull {
             it.mediaType == if (sourceType.trim().equals("movie", ignoreCase = true)) {
                 TmdbEntityMediaType.MOVIE
             } else {
                 TmdbEntityMediaType.TV
             }
-        }?.items?.firstOrNull()?.background ?: data.rails.firstOrNull()?.items?.firstOrNull()?.background
+        }?.items?.firstOrNull()?.background ?: rails.firstOrNull()?.items?.firstOrNull()?.background
         backgroundItem?.let {
             ImageRequest.Builder(context)
                 .data(it)
@@ -508,6 +529,19 @@ private fun EntityRailRow(
         if (!focused) {
             // One more attempt after layout settles (common after column rail scroll).
             restoreFocusRequester.requestFocusAfterFrames(frames = 3)
+        }
+    }
+
+    LaunchedEffect(
+        rail.mediaType,
+        rail.railType,
+        rail.items.size,
+        rail.hasMore,
+        rail.isLoading
+    ) {
+        if (rail.items.isEmpty() && rail.hasMore && !rail.isLoading) {
+            delay(80)
+            onLoadMore(rail.mediaType, rail.railType)
         }
     }
 

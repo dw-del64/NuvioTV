@@ -32,6 +32,7 @@ class BackgroundTrailerRequest(
     val overscanZoom: Float = 1f,
     val alpha: () -> Float = { 1f },
     val onEnded: () -> Unit = {},
+    val onError: () -> Unit = onEnded,
     val onFirstFrameRendered: () -> Unit = {},
     val onProgressChanged: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
     val onRemoteKey: (keyCode: Int, action: Int, repeatCount: Int) -> Boolean = { _, _, _ -> false }
@@ -50,6 +51,7 @@ class BackgroundTrailerRequest(
         overscanZoom = overscanZoom,
         alpha = alpha,
         onEnded = onEnded,
+        onError = onError,
         onFirstFrameRendered = onFirstFrameRendered,
         onProgressChanged = onProgressChanged,
         onRemoteKey = onRemoteKey
@@ -154,6 +156,7 @@ class BackgroundTrailerController @Inject constructor() {
             overscanZoom = active.overscanZoom,
             alpha = { frozenAlpha },
             onEnded = active.onEnded,
+            onError = active.onError,
             onFirstFrameRendered = active.onFirstFrameRendered
         )
         pinnedOwner = owner

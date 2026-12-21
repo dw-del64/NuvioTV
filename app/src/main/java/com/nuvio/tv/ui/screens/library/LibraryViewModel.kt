@@ -141,6 +141,7 @@ data class LibraryUiState(
     val selectedGenre: String? = null,
     val selectedYear: String? = null,
     val selectedWatchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
+    val hideWatchedContent: Boolean = false,
     val watchedMovieIds: Set<String> = emptySet(),
     val watchedSeriesIds: Set<String> = emptySet(),
     val isNuvioAccount: Boolean = false,
@@ -219,11 +220,7 @@ class LibraryViewModel @Inject constructor(
                     _uiState.update { current ->
                         if (current.watchedMovieIds == ids) return@update current
                         val updated = current.copy(watchedMovieIds = ids)
-                        if (updated.selectedWatchedFilter == LibraryWatchedFilter.ALL) {
-                            updated
-                        } else {
-                            updated.withVisibleItems()
-                        }
+                        updated.withVisibleItems()
                     }
                 }
         }
@@ -233,11 +230,7 @@ class LibraryViewModel @Inject constructor(
                     _uiState.update { current ->
                         if (current.watchedSeriesIds == ids) return@update current
                         val updated = current.copy(watchedSeriesIds = ids)
-                        if (updated.selectedWatchedFilter == LibraryWatchedFilter.ALL) {
-                            updated
-                        } else {
-                            updated.withVisibleItems()
-                        }
+                        updated.withVisibleItems()
                     }
                 }
         }
@@ -772,20 +765,23 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 layoutPreferenceDataStore.posterCardWidthDp,
-                layoutPreferenceDataStore.posterCardCornerRadiusDp
-            ) { widthDp, cornerRadiusDp ->
-                widthDp to cornerRadiusDp
-            }.collectLatest { (widthDp, cornerRadiusDp) ->
+                layoutPreferenceDataStore.posterCardCornerRadiusDp,
+                layoutPreferenceDataStore.hideWatchedContent
+            ) { widthDp, cornerRadiusDp, hideWatched ->
+                Triple(widthDp, cornerRadiusDp, hideWatched)
+            }.collectLatest { (widthDp, cornerRadiusDp, hideWatched) ->
                 _uiState.update { current ->
                     if (current.posterCardWidthDp == widthDp &&
-                        current.posterCardCornerRadiusDp == cornerRadiusDp
+                        current.posterCardCornerRadiusDp == cornerRadiusDp &&
+                        current.hideWatchedContent == hideWatched
                     ) {
                         current
                     } else {
                         current.copy(
                             posterCardWidthDp = widthDp,
-                            posterCardCornerRadiusDp = cornerRadiusDp
-                        )
+                            posterCardCornerRadiusDp = cornerRadiusDp,
+                            hideWatchedContent = hideWatched
+                        ).withVisibleItems()
                     }
                 }
             }
@@ -1024,7 +1020,12 @@ class LibraryViewModel @Inject constructor(
                             }
                         }
                     }
-                    if (watchedMatches) {
+                    val isWatched = if (entry.type.equals("movie", ignoreCase = true)) {
+                        watchedMovieIds.contains(entry.id)
+                    } else {
+                        watchedSeriesIds.contains(entry.id)
+                    }
+                    if (watchedMatches && (!hideWatchedContent || !isWatched)) {
                         if (watchedFilteredWithYear != null) {
                             watchedFilteredWithYear.add(entry to year)
                         } else {
