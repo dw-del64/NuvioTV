@@ -967,8 +967,8 @@ class FolderDetailViewModel @Inject constructor(
                                 result.data.items
                             }
                             val mergedRow = currentRow.mergeCatalogPage(result.data, incomingFiltered)
-                            val currentTab = s.tabs.getOrNull(tabIndex)
-                            val sourceItems = ((currentTab?.sourceCatalogItems ?: emptyList()) + mergedRow.items)
+                            val sourceTab = s.tabs.getOrNull(tabIndex)
+                            val sourceItems = ((sourceTab?.sourceCatalogItems ?: emptyList()) + mergedRow.items)
                                 .distinctBy { item -> "${item.apiType}:${item.id}" }
                             val visibleItems = if (s.hideWatchedContent) {
                                 sourceItems.filterNot { item ->
