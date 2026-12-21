@@ -127,6 +127,7 @@ fun ClipsScreen(
         }
     }
     LaunchedEffect(candidate?.item?.id) {
+        clipRetryRequestedForKey = null
         candidate?.item?.id?.let(playedClipIds.value::add)
     }
     LaunchedEffect(candidate?.item?.id, candidate?.item?.apiType) {

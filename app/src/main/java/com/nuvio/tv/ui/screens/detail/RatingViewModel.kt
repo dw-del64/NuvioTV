@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -64,6 +65,7 @@ class RatingViewModel @Inject constructor(
             var saved = false
             var syncFailed = false
             try {
+                val previousRating = runCatching { ratings.observe(media).first() }.getOrNull()
                 saved = runCatching { ratings.rate(media, rating); true }.getOrDefault(false)
                 if (rating != null) {
                     val ratingSource = trackingRatings.source.value
@@ -78,6 +80,11 @@ class RatingViewModel @Inject constructor(
                         ?: media.ids.tmdb?.toString()
                         ?: media.ids.simkl?.toString()
                         ?: media.stableKey
+                    val alreadyWatched = runCatching {
+                        watchProgressRepository.getProgress(contentId).first()
+                            ?.progressPercent?.let { it >= 100f } == true
+                    }.getOrDefault(false)
+                    val shouldSyncHistory = previousRating == null && !alreadyWatched
                     val itemType = when (media.kind) {
                         TrackingMediaKind.MOVIE -> "movie"
                         TrackingMediaKind.SHOW, TrackingMediaKind.ANIME -> "series"
@@ -121,16 +128,18 @@ class RatingViewModel @Inject constructor(
                         libraryRepository.toggleDefault(input)
                     }
                     if (media.kind == TrackingMediaKind.MOVIE) {
-                        val activeProfileId = profileManager.activeProfileId.value
-                        for (writer in historyWriters.writers()) {
-                            if (!trackingProviders.isAuthenticated(writer.providerId)) continue
-                            val result = runCatching {
-                                writer.addToHistory(
-                                    activeProfileId,
-                                    listOf(TrackingHistoryItem(media = media, watchedAtEpochMs = now))
-                                )
-                            }.getOrDefault(com.nuvio.tv.core.tracking.TrackingMutationResult(attemptedCount = 1, notFoundCount = 1))
-                            if (!result.isComplete) syncFailed = true
+                        if (shouldSyncHistory) {
+                            val activeProfileId = profileManager.activeProfileId.value
+                            for (writer in historyWriters.writers()) {
+                                if (!trackingProviders.isAuthenticated(writer.providerId)) continue
+                                val result = runCatching {
+                                    writer.addToHistory(
+                                        activeProfileId,
+                                        listOf(TrackingHistoryItem(media = media, watchedAtEpochMs = now))
+                                    )
+                                }.getOrDefault(com.nuvio.tv.core.tracking.TrackingMutationResult(attemptedCount = 1, notFoundCount = 1))
+                                if (!result.isComplete) syncFailed = true
+                            }
                         }
                     }
                 }

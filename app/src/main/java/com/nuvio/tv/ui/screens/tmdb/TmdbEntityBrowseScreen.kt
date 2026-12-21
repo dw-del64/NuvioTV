@@ -137,6 +137,7 @@ fun TmdbEntityBrowseScreen(
                         sourceType = viewModel.sourceType,
                         watchedMovieIds = watchedMovieIds,
                         watchedSeriesIds = watchedSeriesIds,
+                        hideWatchedContent = viewModel.hideWatchedContent.collectAsStateWithLifecycle().value,
                         posterCardCornerRadiusDp = viewModel.posterCardCornerRadiusDp.collectAsStateWithLifecycle().value,
                         onNavigateToDetail = onNavigateToDetail,
                         onItemLongPress = { item ->
@@ -168,6 +169,7 @@ private fun TmdbEntityBrowseContent(
     sourceType: String,
     watchedMovieIds: Set<String>,
     watchedSeriesIds: Set<String>,
+    hideWatchedContent: Boolean = false,
     posterCardCornerRadiusDp: Int = 12,
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
@@ -193,6 +195,20 @@ private fun TmdbEntityBrowseContent(
     val posterCardStyle = PosterCardDefaults.Style.copy(
         cornerRadius = posterCardCornerRadiusDp.dp
     )
+    val visibleRails = remember(data, hideWatchedContent, watchedMovieIds, watchedSeriesIds) {
+        if (!hideWatchedContent) {
+            data.rails
+        } else {
+            data.rails.map { rail ->
+                rail.copy(items = rail.items.filterNot { item ->
+                    val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                        item.apiType.equals("tv", ignoreCase = true) ||
+                        item.apiType.equals("show", ignoreCase = true)
+                    if (isSeries) item.id in watchedSeriesIds else item.id in watchedMovieIds
+                })
+            }.filter { it.items.isNotEmpty() }
+        }
+    }
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val localDensity = LocalDensity.current
     val focusedItemIndexByRail = remember { mutableMapOf<String, Int>() }
@@ -203,10 +219,10 @@ private fun TmdbEntityBrowseContent(
     var initialFocusRequested by rememberSaveable(data.header.id) { mutableStateOf(false) }
 
     // Bring the rail that owns the restored card into the column viewport before the row restore runs.
-    LaunchedEffect(restoreFocusToken, pendingRestoreRailKey, data.rails) {
+    LaunchedEffect(restoreFocusToken, pendingRestoreRailKey, visibleRails) {
         if (restoreFocusToken <= 0 || pendingRestoreItemId == null) return@LaunchedEffect
         val railKey = pendingRestoreRailKey ?: return@LaunchedEffect
-        val railIndex = data.rails.indexOfFirst {
+        val railIndex = visibleRails.indexOfFirst {
             "${it.mediaType.value}_${it.railType.value}" == railKey
         }
         if (railIndex < 0) return@LaunchedEffect
@@ -230,7 +246,7 @@ private fun TmdbEntityBrowseContent(
             )
         }
 
-        if (data.rails.isEmpty()) {
+        if (visibleRails.isEmpty()) {
             EmptyScreenState(
                 title = stringResource(R.string.tmdb_entity_empty_title),
                 subtitle = stringResource(R.string.tmdb_entity_empty_subtitle),
@@ -277,7 +293,7 @@ private fun TmdbEntityBrowseContent(
                         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl)
                     ) {
                         itemsIndexed(
-                            items = data.rails,
+                            items = visibleRails,
                             key = { _, rail -> "${rail.mediaType.value}_${rail.railType.value}" }
                         ) { railIndex, rail ->
                             val railKey = "${rail.mediaType.value}_${rail.railType.value}"
@@ -331,13 +347,13 @@ private fun rememberBackgroundRequest(
 ) : ImageRequest? {
     val context = LocalContext.current
     return remember(context, data, sourceType) {
-        val backgroundItem = data.rails.firstOrNull {
+        val backgroundItem = visibleRails.firstOrNull {
             it.mediaType == if (sourceType.trim().equals("movie", ignoreCase = true)) {
                 TmdbEntityMediaType.MOVIE
             } else {
                 TmdbEntityMediaType.TV
             }
-        }?.items?.firstOrNull()?.background ?: data.rails.firstOrNull()?.items?.firstOrNull()?.background
+        }?.items?.firstOrNull()?.background ?: visibleRails.firstOrNull()?.items?.firstOrNull()?.background
         backgroundItem?.let {
             ImageRequest.Builder(context)
                 .data(it)

@@ -54,6 +54,8 @@ class TmdbEntityBrowseViewModel @Inject constructor(
 
     private val _posterCardCornerRadiusDp = MutableStateFlow(12)
     val posterCardCornerRadiusDp: StateFlow<Int> = _posterCardCornerRadiusDp.asStateFlow()
+    private val _hideWatchedContent = MutableStateFlow(false)
+    val hideWatchedContent: StateFlow<Boolean> = _hideWatchedContent.asStateFlow()
 
     init {
         posterOptions.bind(viewModelScope)
@@ -65,6 +67,10 @@ class TmdbEntityBrowseViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.posterCardCornerRadiusDp
                 .collect { _posterCardCornerRadiusDp.value = it }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.hideWatchedContent
+                .collect { _hideWatchedContent.value = it }
         }
     }
 
