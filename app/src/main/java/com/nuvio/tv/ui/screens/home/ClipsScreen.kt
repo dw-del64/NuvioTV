@@ -109,7 +109,7 @@ fun ClipsScreen(
     }
     var directVideoUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
     var directAudioUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
-    var clipRetryRequestedForUrl by remember { mutableStateOf<String?>(null) }
+    var clipRetryRequestedForKey by remember { mutableStateOf<String?>(null) }
     val videoUrl = directVideoUrl ?: candidate?.let { viewModel.trailerPreviewUrlsState[it.item.id] }
         ?.takeIf(String::isNotBlank)
     val audioUrl = directAudioUrl ?: candidate?.let { viewModel.trailerPreviewAudioUrlsState[it.item.id] }
@@ -193,8 +193,9 @@ fun ClipsScreen(
                 muted = true,
                 onEnded = ::advanceClip,
                 onError = {
-                    if (clipRetryRequestedForUrl != url) {
-                        clipRetryRequestedForUrl = url
+                    val retryKey = "${candidate?.item?.id.orEmpty()}|$url"
+                    if (clipRetryRequestedForKey != retryKey) {
+                        clipRetryRequestedForKey = retryKey
                         advanceClip()
                     }
                 }

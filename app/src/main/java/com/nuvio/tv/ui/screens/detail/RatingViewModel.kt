@@ -100,7 +100,8 @@ class RatingViewModel @Inject constructor(
                                 duration = 1,
                                 lastWatched = now,
                                 progressPercent = 100f
-                            )
+                                ),
+                                broadcastTrackingHistory = false
                         )
                     }
                     val input = LibraryEntryInput(
