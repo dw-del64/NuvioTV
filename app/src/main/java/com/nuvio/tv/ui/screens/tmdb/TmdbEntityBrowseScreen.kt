@@ -206,7 +206,9 @@ private fun TmdbEntityBrowseContent(
                         item.apiType.equals("show", ignoreCase = true)
                     if (isSeries) item.id in watchedSeriesIds else item.id in watchedMovieIds
                 })
-            }.filter { it.items.isNotEmpty() }
+            }.filter { rail ->
+                rail.items.isNotEmpty() || rail.hasMore
+            }
         }
     }
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current

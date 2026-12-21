@@ -258,8 +258,11 @@ class FolderDetailViewModel @Inject constructor(
                 allItems.forEach { item ->
                     val key = com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
                     val isWatched = when (item.apiType) {
-                        "series", "tv" -> item.id in seriesWatchedIds
-                        else -> !isSeriesLikeType(item.apiType) && item.id in movieWatchedIds
+                        else -> if (isSeriesLikeType(item.apiType)) {
+                            item.id in seriesWatchedIds
+                        } else {
+                            item.id in movieWatchedIds
+                        }
                     }
                     newStatus[key] = isWatched
                 }
