@@ -100,6 +100,7 @@ fun ClipsScreen(
     }
     var directVideoUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
     var directAudioUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
+    var clipRetryRequestedForUrl by remember { mutableStateOf<String?>(null) }
     val videoUrl = directVideoUrl ?: candidate?.let { viewModel.trailerPreviewUrlsState[it.item.id] }
         ?.takeIf(String::isNotBlank)
     val audioUrl = directAudioUrl ?: candidate?.let { viewModel.trailerPreviewAudioUrlsState[it.item.id] }
@@ -173,7 +174,13 @@ fun ClipsScreen(
                 videoUrl = url,
                 audioUrl = audioUrl,
                 muted = true,
-                onEnded = ::advanceClip
+                onEnded = ::advanceClip,
+                onError = {
+                    if (clipRetryRequestedForUrl != url) {
+                        clipRetryRequestedForUrl = url
+                        advanceClip()
+                    }
+                }
             )
         }
     }
@@ -192,6 +199,12 @@ fun ClipsScreen(
             .padding(NuvioTheme.spacing.xxxl),
         contentAlignment = Alignment.BottomStart
     ) {
+        Text(
+            text = stringResource(R.string.clips_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = NuvioTheme.colors.TextPrimary,
+            modifier = Modifier.align(Alignment.TopStart)
+        )
         candidate?.item?.backdropUrl?.takeIf(String::isNotBlank)?.let { backdrop ->
             AsyncImage(
                 model = backdrop,

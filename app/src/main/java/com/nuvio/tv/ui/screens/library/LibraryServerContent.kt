@@ -30,6 +30,9 @@ internal fun LazyGridScope.libraryServerContent(
     focusedIndexes: Map<String, Int>,
     onItemFocused: (String, Int) -> Unit,
     isWatched: (MetaPreview) -> Boolean,
+    hideWatched: Boolean,
+    watchedMovieIds: Set<String>,
+    watchedSeriesIds: Set<String>,
     onItemClick: (String, String, String) -> Unit,
     onSeeAll: (CatalogRow) -> Unit,
     onItemLongPress: (MetaPreview, String) -> Unit
@@ -51,7 +54,17 @@ internal fun LazyGridScope.libraryServerContent(
         }
 
         else -> shelves.forEach { shelf ->
-            val row = shelf.row
+            val row = shelf.row?.let { source ->
+                if (!hideWatched) source
+                else source.copy(
+                    items = source.items.filterNot { item ->
+                        val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                            item.apiType.equals("tv", ignoreCase = true) ||
+                            item.apiType.equals("show", ignoreCase = true)
+                        if (isSeries) item.id in watchedSeriesIds else item.id in watchedMovieIds
+                    }
+                )
+            }
             val failure = shelf.failure
             if (row != null && row.items.isNotEmpty()) {
                 item(key = "server_shelf_${shelf.key}", span = { GridItemSpan(maxLineSpan) }) {

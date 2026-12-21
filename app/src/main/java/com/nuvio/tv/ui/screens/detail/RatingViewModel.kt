@@ -13,6 +13,8 @@ import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingRatings
 import com.nuvio.tv.core.tracking.TrackingMediaKind
+import com.nuvio.tv.core.tracking.TrackingHistoryItem
+import com.nuvio.tv.core.tracking.TrackingHistoryWriterRegistry
 import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.WatchProgress
@@ -42,7 +44,9 @@ class RatingViewModel @Inject constructor(
     private val ratings: UserRatingsDataStore,
     private val trackingRatings: TrackingRatings,
     private val watchProgressRepository: WatchProgressRepository,
-    private val libraryRepository: LibraryRepository
+    private val libraryRepository: LibraryRepository,
+    private val historyWriters: TrackingHistoryWriterRegistry,
+    private val profileManager: com.nuvio.tv.core.profile.ProfileManager
 ) : ViewModel() {
     private val _results = MutableSharedFlow<RatingResult>(extraBufferCapacity = 1)
     val results: SharedFlow<RatingResult> = _results.asSharedFlow()
@@ -104,6 +108,15 @@ class RatingViewModel @Inject constructor(
                     val snapshot = libraryRepository.getMembershipSnapshot(input)
                     if (snapshot.listMembership.values.none { it }) {
                         libraryRepository.toggleDefault(input)
+                    }
+                    if (media.kind == TrackingMediaKind.MOVIE) {
+                        val source = trackingRatings.source.value
+                        if (source != null) {
+                            historyWriters.writer(source)?.addToHistory(
+                                profileManager.activeProfileId.value,
+                                listOf(TrackingHistoryItem(media = media, watchedAtEpochMs = now))
+                            )
+                        }
                     }
                 }
                 true

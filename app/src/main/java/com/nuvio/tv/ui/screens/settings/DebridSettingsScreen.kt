@@ -102,11 +102,10 @@ fun DebridSettingsContent(
     // request. That rests on DebridProviders.visible() having something in it: it filters a fixed
     // list on a compile time flag, so it is empty only if every provider is hidden at once, and
     // this screen has nothing to show at all in that case.
-    val entryOnCloudLibrary = uiState.hasCloudLibraryProvider
-    val entryOnDebridToggle = !entryOnCloudLibrary && uiState.hasResolverProvider
+    val entryOnDebridToggle = uiState.hasResolverProvider
     // The first visible account row, which is always enabled whatever is connected, so it is the
     // one row that can always take the entry requester.
-    val entryOnFirstAccount = !entryOnCloudLibrary && !entryOnDebridToggle
+    val entryOnFirstAccount = !entryOnDebridToggle
     var activeApiKeyDialog by remember { mutableStateOf<String?>(null) }
     var activeDeviceAuthDialog by remember { mutableStateOf<String?>(null) }
     var activeStreamPicker by remember { mutableStateOf<DebridStreamPicker?>(null) }
@@ -147,24 +146,6 @@ fun DebridSettingsContent(
                             DebridInfoText(text = stringResource(R.string.debrid_experimental_notice))
                         }
 
-                        item(key = "debrid_cloud_library") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.debrid_cloud_library),
-                                subtitle = stringResource(R.string.debrid_cloud_library_description),
-                                checked = uiState.canUseCloudLibrary,
-                                onToggle = { viewModel.setCloudLibraryEnabled(!uiState.cloudLibraryEnabled) },
-                                modifier = Modifier
-                                    .padding(top = NuvioTheme.spacing.xxs)
-                                    .then(
-                                        if (initialFocusRequester != null && entryOnCloudLibrary) {
-                                            Modifier.focusRequester(initialFocusRequester)
-                                        } else {
-                                            Modifier
-                                        }
-                                    ),
-                                enabled = uiState.hasCloudLibraryProvider
-                            )
-                        }
 
                         item(key = "debrid_enabled") {
                             SettingsToggleRow(

@@ -124,7 +124,7 @@ fun BackgroundTrailerLayer(
                     isPlaying = request.isPlaying,
                     isPaused = request.isPaused,
                     onEnded = { latestRequest.onEnded() },
-                    onError = { latestRequest.onEnded() },
+                    onError = { latestRequest.onError() },
                     onFirstFrameRendered = {
                         controller.markRendered(latestRequest.videoUrl)
                         latestRequest.onFirstFrameRendered()

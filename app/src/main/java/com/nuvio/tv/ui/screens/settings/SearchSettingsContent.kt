@@ -22,25 +22,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
-import com.nuvio.tv.data.local.SearchHistoryDataStore
 import com.nuvio.tv.ui.theme.NuvioTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 
 @HiltViewModel
-class SearchSettingsViewModel @Inject constructor(
-    private val searchHistory: SearchHistoryDataStore
-) : ViewModel() {
-    val recentSearches: Flow<List<String>> = searchHistory.recentSearches
-
-    fun clearHistory() {
-        viewModelScope.launch { searchHistory.clearRecentSearches() }
-    }
-}
+class SearchSettingsViewModel @Inject constructor() : ViewModel()
 
 @Composable
 fun SearchSettingsContent(
@@ -60,8 +48,16 @@ fun SearchSettingsContent(
         SettingsCategory.TRACKING to "Tracking",
         SettingsCategory.VPN to "VPN",
         SettingsCategory.ADVANCED to "Advanced",
-        SettingsCategory.ABOUT to "About"
-    ).filter { (_, name) -> query.isBlank() || name.contains(query, ignoreCase = true) }
+        SettingsCategory.ABOUT to "About",
+        SettingsCategory.APPEARANCE to "Theme",
+        SettingsCategory.PLAYBACK to "Subtitles",
+        SettingsCategory.PLAYBACK to "Parental Guide",
+        SettingsCategory.TRACKING to "Simkl",
+        SettingsCategory.TRACKING to "Trakt",
+        SettingsCategory.TRACKING to "MDBList",
+        SettingsCategory.ADVANCED to "Network"
+    ).distinctBy { it.second.lowercase() }
+        .filter { (_, name) -> query.isBlank() || name.contains(query.trim(), ignoreCase = true) }
 
     Column(
         modifier = Modifier.fillMaxSize(),

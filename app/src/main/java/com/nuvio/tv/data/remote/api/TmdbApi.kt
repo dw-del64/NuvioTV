@@ -164,6 +164,7 @@ interface TmdbApi {
     suspend fun discoverMovies(
         @Query("api_key") apiKey: String,
         @Query("language") language: String? = null,
+        @Query("include_adult") includeAdult: Boolean = false,
         @Query("page") page: Int = 1,
         @Query("sort_by") sortBy: String? = null,
         @Query("with_companies") withCompanies: String? = null,
@@ -190,6 +191,7 @@ interface TmdbApi {
     suspend fun discoverTv(
         @Query("api_key") apiKey: String,
         @Query("language") language: String? = null,
+        @Query("include_adult") includeAdult: Boolean = false,
         @Query("page") page: Int = 1,
         @Query("sort_by") sortBy: String? = null,
         @Query("with_companies") withCompanies: String? = null,

@@ -1153,6 +1153,7 @@ class TmdbMetadataService(
                     TmdbEntityMediaType.MOVIE -> tmdbApi.discoverMovies(
                         apiKey = TMDB_API_KEY,
                         language = normalizedLanguage,
+                        includeAdult = false,
                         page = page,
                         sortBy = "popularity.desc",
                         withGenres = genreId?.toString()
@@ -1160,6 +1161,7 @@ class TmdbMetadataService(
                     TmdbEntityMediaType.TV -> tmdbApi.discoverTv(
                         apiKey = TMDB_API_KEY,
                         language = normalizedLanguage,
+                        includeAdult = false,
                         page = page,
                         sortBy = "popularity.desc",
                         withGenres = genreId?.toString()
