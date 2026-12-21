@@ -104,7 +104,7 @@ data class FolderTab(
     val catalogRow: CatalogRow? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
-    val isAllTab: Boolean = false
+    val isAllTab: Boolean = false,
     val sourceCatalogItems: List<MetaPreview>? = null
 )
 
