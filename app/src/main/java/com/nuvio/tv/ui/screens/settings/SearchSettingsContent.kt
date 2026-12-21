@@ -58,7 +58,6 @@ internal fun SearchSettingsContent(
         SettingsCategory.MENU_FEATURES to "Start Page",
         SettingsCategory.INTEGRATION to "Integrations",
         SettingsCategory.INTEGRATION to "Debrid",
-        SettingsCategory.INTEGRATION to "VPN",
         SettingsCategory.TRACKING to "Tracking",
         SettingsCategory.TRACKING to "Simkl",
         SettingsCategory.TRACKING to "Trakt",

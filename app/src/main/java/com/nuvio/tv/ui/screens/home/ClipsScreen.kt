@@ -49,6 +49,9 @@ private data class ClipCandidate(
 
 private val globallyPlayedClipIds = mutableSetOf<String>()
 
+private fun clipCandidateKey(item: MetaPreview): String =
+    "${item.apiType.lowercase()}:${item.id}"
+
 private fun isYouTubeTrailerUrl(url: String): Boolean =
     url.contains("youtube.com", ignoreCase = true) || url.contains("youtu.be", ignoreCase = true)
 
@@ -89,16 +92,16 @@ fun ClipsScreen(
     }
     val candidates = remember(allCandidates, playedClipRevision) {
         allCandidates.filterNot { candidate ->
-            candidate.item.id in globallyPlayedClipIds
+            clipCandidateKey(candidate.item) in globallyPlayedClipIds
         }.ifEmpty { allCandidates }
     }
     val candidate = candidates.getOrNull(candidateIndex)
     fun advanceClip() {
         if (candidates.isEmpty()) return
-        candidate?.item?.id?.let(playedClipIds.value::add)
+        candidate?.item?.let { playedClipIds.value.add(clipCandidateKey(it)) }
         playedClipRevision++
         val available = candidates.indices.filter { index ->
-            candidates[index].item.id !in playedClipIds.value
+            clipCandidateKey(candidates[index].item) !in playedClipIds.value
         }
         candidateIndex = if (available.isEmpty()) {
             playedClipIds.value.clear()
@@ -120,7 +123,7 @@ fun ClipsScreen(
     }
     LaunchedEffect(allCandidates, playedClipRevision) {
         if (allCandidates.isNotEmpty() &&
-            allCandidates.none { candidate -> candidate.item.id !in globallyPlayedClipIds }
+            allCandidates.none { candidate -> clipCandidateKey(candidate.item) !in globallyPlayedClipIds }
         ) {
             globallyPlayedClipIds.clear()
             playedClipRevision++
@@ -128,7 +131,7 @@ fun ClipsScreen(
     }
     LaunchedEffect(candidate?.item?.id) {
         clipRetryRequestedForKey = null
-        candidate?.item?.id?.let(playedClipIds.value::add)
+        candidate?.item?.let { playedClipIds.value.add(clipCandidateKey(it)) }
     }
     LaunchedEffect(candidate?.item?.id, candidate?.item?.apiType) {
         val item = candidate?.item ?: return@LaunchedEffect
@@ -194,7 +197,7 @@ fun ClipsScreen(
                 muted = true,
                 onEnded = ::advanceClip,
                 onError = {
-                    val retryKey = "${candidate?.item?.id.orEmpty()}|$url"
+                    val retryKey = "${candidate?.item?.let(::clipCandidateKey).orEmpty()}|$url"
                     if (clipRetryRequestedForKey != retryKey) {
                         clipRetryRequestedForKey = retryKey
                         advanceClip()
