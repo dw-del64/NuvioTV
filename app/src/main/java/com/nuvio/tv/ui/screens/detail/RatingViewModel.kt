@@ -67,14 +67,14 @@ class RatingViewModel @Inject constructor(
             try {
                 val previousRating = runCatching { ratings.observe(media).first() }.getOrNull()
                 saved = runCatching { ratings.rate(media, rating); true }.getOrDefault(false)
+                val ratingSource = trackingRatings.source.value
+                if (ratingSource != null && trackingProviders.isAuthenticated(ratingSource)) {
+                    val ratingSynced = runCatching {
+                        trackingRatings.rate(media, rating)
+                    }.getOrDefault(false)
+                    if (!ratingSynced) syncFailed = true
+                }
                 if (rating != null) {
-                    val ratingSource = trackingRatings.source.value
-                    if (ratingSource != null && trackingProviders.isAuthenticated(ratingSource)) {
-                        val ratingSynced = runCatching {
-                            trackingRatings.rate(media, rating)
-                        }.getOrDefault(false)
-                        if (!ratingSynced) syncFailed = true
-                    }
                     val contentId = media.catalog?.contentId
                         ?: media.ids.imdb
                         ?: media.ids.tmdb?.toString()

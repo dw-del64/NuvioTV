@@ -220,11 +220,7 @@ class LibraryViewModel @Inject constructor(
                     _uiState.update { current ->
                         if (current.watchedMovieIds == ids) return@update current
                         val updated = current.copy(watchedMovieIds = ids)
-                        if (updated.selectedWatchedFilter == LibraryWatchedFilter.ALL) {
-                            updated
-                        } else {
-                            updated.withVisibleItems()
-                        }
+                        updated.withVisibleItems()
                     }
                 }
         }
@@ -234,11 +230,7 @@ class LibraryViewModel @Inject constructor(
                     _uiState.update { current ->
                         if (current.watchedSeriesIds == ids) return@update current
                         val updated = current.copy(watchedSeriesIds = ids)
-                        if (updated.selectedWatchedFilter == LibraryWatchedFilter.ALL) {
-                            updated
-                        } else {
-                            updated.withVisibleItems()
-                        }
+                        updated.withVisibleItems()
                     }
                 }
         }

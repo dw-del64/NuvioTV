@@ -1216,7 +1216,10 @@ class SearchViewModel @Inject constructor(
                                         rawType = if (mediaType == TmdbEntityMediaType.TV) "series" else "movie",
                                         items = tmdbPage.items,
                                         hasMore = tmdbPage.hasMore,
-                                        currentPage = page
+                                        currentPage = page,
+                                        supportsSkip = true,
+                                        skipStep = 1,
+                                        nextSkip = page + 1
                                     )
                                     NetworkResult.Success(row)
                                 } else {
