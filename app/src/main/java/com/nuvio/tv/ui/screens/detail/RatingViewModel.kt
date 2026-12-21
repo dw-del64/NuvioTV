@@ -11,6 +11,13 @@ import com.nuvio.tv.data.local.UserRatingsDataStore
 import com.nuvio.tv.core.tracking.TrackingExternalIds
 import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.buildTrackingMediaReference
+import com.nuvio.tv.core.tracking.TrackingRatings
+import com.nuvio.tv.core.tracking.TrackingMediaKind
+import com.nuvio.tv.domain.model.LibraryEntryInput
+import com.nuvio.tv.domain.model.PosterShape
+import com.nuvio.tv.domain.model.WatchProgress
+import com.nuvio.tv.domain.repository.LibraryRepository
+import com.nuvio.tv.domain.repository.WatchProgressRepository
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.Video
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,7 +39,10 @@ data class RatingResult(val saved: Boolean, val removed: Boolean)
 
 @HiltViewModel
 class RatingViewModel @Inject constructor(
-    private val ratings: UserRatingsDataStore
+    private val ratings: UserRatingsDataStore,
+    private val trackingRatings: TrackingRatings,
+    private val watchProgressRepository: WatchProgressRepository,
+    private val libraryRepository: LibraryRepository
 ) : ViewModel() {
     private val _results = MutableSharedFlow<RatingResult>(extraBufferCapacity = 1)
     val results: SharedFlow<RatingResult> = _results.asSharedFlow()
@@ -47,8 +57,57 @@ class RatingViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = try {
                 ratings.rate(media, rating)
+                if (rating != null) {
+                    trackingRatings.rate(media, rating)
+                    val contentId = media.catalog?.contentId
+                        ?: media.ids.imdb
+                        ?: media.ids.tmdb?.toString()
+                        ?: media.ids.simkl?.toString()
+                        ?: media.stableKey
+                    val itemType = when (media.kind) {
+                        TrackingMediaKind.MOVIE -> "movie"
+                        TrackingMediaKind.SHOW, TrackingMediaKind.ANIME -> "series"
+                    }
+                    val now = System.currentTimeMillis()
+                    if (media.kind == TrackingMediaKind.MOVIE) {
+                        watchProgressRepository.markAsCompleted(
+                            WatchProgress(
+                                contentId = contentId,
+                                contentType = "movie",
+                                name = media.title ?: contentId,
+                                poster = media.posterUrl,
+                                backdrop = null,
+                                logo = null,
+                                videoId = contentId,
+                                season = null,
+                                episode = null,
+                                episodeTitle = null,
+                                position = 1,
+                                duration = 1,
+                                lastWatched = now,
+                                progressPercent = 100f
+                            )
+                        )
+                    }
+                    val input = LibraryEntryInput(
+                        itemId = contentId,
+                        itemType = itemType,
+                        title = media.title ?: contentId,
+                        year = media.year,
+                        imdbId = media.ids.imdb,
+                        tmdbId = media.ids.tmdb?.toInt(),
+                        simklId = media.ids.simkl,
+                        poster = media.posterUrl,
+                        posterShape = PosterShape.POSTER,
+                        releaseInfo = media.year?.toString()
+                    )
+                    val snapshot = libraryRepository.getMembershipSnapshot(input)
+                    if (snapshot.listMembership.values.none { it }) {
+                        libraryRepository.toggleDefault(input)
+                    }
+                }
                 true
-            } catch (_: IOException) {
+            } catch (_: Throwable) {
                 false
             }
             _results.emit(RatingResult(saved = saved, removed = rating == null))
@@ -72,6 +131,7 @@ internal fun Meta.ratingReference(episode: Video? = null): TrackingMediaReferenc
         videoId = episode?.id,
         title = name,
         releaseInfo = releaseInfo,
+        posterUrl = poster,
         seasonNumber = episode?.season,
         episodeNumber = episode?.episode,
         episodeTitle = episode?.title

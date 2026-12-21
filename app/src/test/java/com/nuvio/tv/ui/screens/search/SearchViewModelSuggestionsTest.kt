@@ -476,6 +476,7 @@ class SearchViewModelSuggestionsTest {
                 staged -> StagedCatalogRepository(addon)
                 else -> TitleCatalogRepository(addon, catalogIgnoresQuery)
             },
+            tmdbMetadataService = mockk(relaxed = true),
             metaRepository = mockk(relaxed = true),
             discoverSelectionDataStore = mockk(relaxed = true),
             layoutPreferenceDataStore = layoutPreferences,

@@ -117,6 +117,7 @@ fun CastDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsState()
+    val hideWatchedContent by viewModel.hideWatchedContent.collectAsState()
     var isBiographyExpanded by rememberSaveable(viewModel.personId) { mutableStateOf(false) }
 
     BackHandler {
@@ -157,7 +158,10 @@ fun CastDetailScreen(
                         isItemWatched = { item ->
                             if (item.apiType == "movie") item.id in watchedMovieIds
                             else item.id in watchedSeriesIds
-                        }
+                        },
+                        hideWatchedContent = hideWatchedContent,
+                        watchedMovieIds = watchedMovieIds,
+                        watchedSeriesIds = watchedSeriesIds
                     )
                 }
             }
@@ -183,21 +187,33 @@ private fun CastDetailContent(
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
     posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     posterCardCornerRadiusDp: Int = 12,
-    isItemWatched: (MetaPreview) -> Boolean = { false }
+    isItemWatched: (MetaPreview) -> Boolean = { false },
+    hideWatchedContent: Boolean = false,
+    watchedMovieIds: Set<String> = emptySet(),
+    watchedSeriesIds: Set<String> = emptySet()
 ) {
     val backgroundColor = NuvioTheme.colors.Background
     val accentColor = NuvioTheme.colors.Secondary
 
-    val allCredits = remember(person.movieCredits, person.tvCredits) {
+    val allCredits = remember(person.movieCredits, person.tvCredits, hideWatchedContent, watchedMovieIds, watchedSeriesIds) {
         (person.movieCredits + person.tvCredits)
             .distinctBy { it.id }
+            .filterNot { item ->
+                if (!hideWatchedContent) false
+                else if (item.apiType == "movie") item.id in watchedMovieIds
+                else item.id in watchedSeriesIds
+            }
             .sortedByDescending { releaseYearSortKey(it.releaseInfo) }
     }
-    val movieCredits = remember(person.movieCredits) {
-        person.movieCredits.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
+    val movieCredits = remember(person.movieCredits, hideWatchedContent, watchedMovieIds) {
+        person.movieCredits.filterNot {
+            hideWatchedContent && it.id in watchedMovieIds
+        }.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
     }
-    val seriesCredits = remember(person.tvCredits) {
-        person.tvCredits.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
+    val seriesCredits = remember(person.tvCredits, hideWatchedContent, watchedSeriesIds) {
+        person.tvCredits.filterNot {
+            hideWatchedContent && it.id in watchedSeriesIds
+        }.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
     }
     val showFilmographyFilter = movieCredits.isNotEmpty() && seriesCredits.isNotEmpty()
     var filmographyFilter by rememberSaveable(person.tmdbId) { mutableStateOf(FilmographyFilter.ALL) }
@@ -343,6 +359,29 @@ private fun CastDetailContent(
                                 isItemWatched = isItemWatched
                             )
                         }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = allCredits.size > 1 && !isBiographyExpanded,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Column {
+                        SectionHeader(title = "More Like This", count = allCredits.size.coerceAtMost(30))
+                        FilmographyRow(
+                            credits = allCredits.take(30),
+                            posterCardStyle = filmographyPosterStyle,
+                            firstItemFocusRequester = firstPosterFocusRequester,
+                            hasRequestedInitialFocus = hasRequestedInitialFocus,
+                            upFocusRequester = filmographyUpFocusRequester,
+                            onItemClick = { item ->
+                                onNavigateToDetail(item.id, item.apiType, null)
+                            },
+                            onItemLongPress = { item ->
+                                posterOptions.show(item, null)
+                            },
+                            isItemWatched = isItemWatched
+                        )
                     }
                 }
             }

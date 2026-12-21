@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -112,7 +113,7 @@ fun MenuFeaturesSettingsContent(initialFocusRequester: FocusRequester? = null) {
                                     }
                                 }
                             ) {
-                                Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.menu_features_move_up))
+                                Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.menu_features_move_up), tint = Color.White)
                             }
                             IconButton(
                                 enabled = index < state.order.lastIndex,
@@ -124,7 +125,7 @@ fun MenuFeaturesSettingsContent(initialFocusRequester: FocusRequester? = null) {
                                     }
                                 }
                             ) {
-                                Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.menu_features_move_down))
+                                Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.menu_features_move_down), tint = Color.White)
                             }
                         }
                     }

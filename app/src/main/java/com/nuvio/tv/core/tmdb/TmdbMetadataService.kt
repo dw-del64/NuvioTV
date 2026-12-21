@@ -1119,6 +1119,71 @@ class TmdbMetadataService(
         return result
     }
 
+    suspend fun fetchDiscoverGenres(mediaType: TmdbEntityMediaType, language: String = "en"): List<TmdbGenreOption> =
+        withContext(ioDispatcher) {
+            val normalizedLanguage = normalizeTmdbLanguage(language)
+            val response = try {
+                when (mediaType) {
+                    TmdbEntityMediaType.MOVIE ->
+                        tmdbApi.getMovieGenres(TMDB_API_KEY, normalizedLanguage).body()
+                    TmdbEntityMediaType.TV ->
+                        tmdbApi.getTvGenres(TMDB_API_KEY, normalizedLanguage).body()
+                }
+            } catch (_: Exception) {
+                null
+            }
+            response?.genres.orEmpty()
+                .mapNotNull { genre ->
+                    genre.name.takeIf(String::isNotBlank)?.let { TmdbGenreOption(genre.id, it) }
+                }
+                .distinctBy { it.id }
+                .sortedBy { it.name.lowercase(Locale.US) }
+        }
+
+    suspend fun fetchDiscoverCategoryPage(
+        mediaType: TmdbEntityMediaType,
+        genreId: Int?,
+        page: Int,
+        language: String = "en"
+    ): TmdbDiscoverCategoryPage =
+        withContext(ioDispatcher) {
+            val normalizedLanguage = normalizeTmdbLanguage(language)
+            val response = try {
+                when (mediaType) {
+                    TmdbEntityMediaType.MOVIE -> tmdbApi.discoverMovies(
+                        apiKey = TMDB_API_KEY,
+                        language = normalizedLanguage,
+                        page = page,
+                        sortBy = "popularity.desc",
+                        withGenres = genreId?.toString()
+                    ).body()
+                    TmdbEntityMediaType.TV -> tmdbApi.discoverTv(
+                        apiKey = TMDB_API_KEY,
+                        language = normalizedLanguage,
+                        page = page,
+                        sortBy = "popularity.desc",
+                        withGenres = genreId?.toString()
+                    ).body()
+                }
+            } catch (error: Exception) {
+                throw error
+            }
+            val items = response?.results.orEmpty()
+                .filter { it.id > 0 }
+                .mapNotNull { result ->
+                    mapEntityDiscoverResult(
+                        result = result,
+                        mediaType = mediaType,
+                        preferredLanguage = normalizedLanguage,
+                        englishTitlesById = emptyMap()
+                    )
+                }
+            TmdbDiscoverCategoryPage(
+                items = items,
+                hasMore = page < (response?.totalPages ?: page) && items.isNotEmpty()
+            )
+        }
+
     private fun mapEntityDiscoverResult(
         result: TmdbDiscoverResult,
         mediaType: TmdbEntityMediaType,
@@ -1375,11 +1440,8 @@ class TmdbMetadataService(
                     normalizedLanguage,
                     englishTitlesById
                 )
-                val movieCredits = when {
-                    preferCrewFilmography && crewMovieCredits.isNotEmpty() -> crewMovieCredits
-                    castMovieCredits.isNotEmpty() -> castMovieCredits
-                    else -> crewMovieCredits
-                }
+                val movieCredits = (if (preferCrewFilmography) crewMovieCredits + castMovieCredits else castMovieCredits + crewMovieCredits)
+                    .distinctBy { it.id }
 
                 val castTvCredits = mapTvCreditsFromCast(
                     credits?.cast.orEmpty(),
@@ -1391,11 +1453,8 @@ class TmdbMetadataService(
                     normalizedLanguage,
                     englishTitlesById
                 )
-                val tvCredits = when {
-                    preferCrewFilmography && crewTvCredits.isNotEmpty() -> crewTvCredits
-                    castTvCredits.isNotEmpty() -> castTvCredits
-                    else -> crewTvCredits
-                }
+                val tvCredits = (if (preferCrewFilmography) crewTvCredits + castTvCredits else castTvCredits + crewTvCredits)
+                    .distinctBy { it.id }
 
                 val detail = PersonDetail(
                     tmdbId = person.id,
@@ -1735,6 +1794,16 @@ data class TmdbEntityBrowseData(
 )
 
 data class TmdbEntityRailPageResult(
+    val items: List<MetaPreview>,
+    val hasMore: Boolean
+)
+
+data class TmdbGenreOption(
+    val id: Int,
+    val name: String
+)
+
+data class TmdbDiscoverCategoryPage(
     val items: List<MetaPreview>,
     val hasMore: Boolean
 )

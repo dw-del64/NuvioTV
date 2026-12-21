@@ -9,6 +9,8 @@ import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.DiscoverSelectionDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.SearchHistoryDataStore
+import com.nuvio.tv.core.tmdb.TmdbMetadataService
+import com.nuvio.tv.core.tmdb.TmdbEntityMediaType
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogDescriptor
@@ -24,6 +26,7 @@ import com.nuvio.tv.core.util.filterReleasedItems
 import com.nuvio.tv.core.util.isUnreleased
 import com.nuvio.tv.domain.repository.AddonRepository
 import java.time.LocalDate
+import java.util.Locale
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
@@ -62,6 +65,7 @@ private data class DiscoverCatalogFetch(
 class SearchViewModel @Inject constructor(
     private val addonRepository: AddonRepository,
     private val catalogRepository: CatalogRepository,
+    private val tmdbMetadataService: TmdbMetadataService,
     private val metaRepository: com.nuvio.tv.domain.repository.MetaRepository,
     private val discoverSelectionDataStore: DiscoverSelectionDataStore,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
@@ -110,6 +114,8 @@ class SearchViewModel @Inject constructor(
     private var pendingCatalogResponses = 0
     private var revealBatchAfterNextDiscoverFetch = false
     private var hideUnreleasedContent = false
+    private var tmdbMovieGenreIds: Map<String, Int> = emptyMap()
+    private var tmdbTvGenreIds: Map<String, Int> = emptyMap()
 
     private companion object {
         const val DISCOVER_INITIAL_LIMIT = 100
@@ -916,8 +922,22 @@ class SearchViewModel @Inject constructor(
             } else {
                 orderedRows
             }
+            val hiddenWatchedRows = if (_uiState.value.hideWatchedContent) {
+                val movieIds = _watchedMovieIds.value
+                val seriesIds = _watchedSeriesIds.value
+                filteredRows.map { row ->
+                    row.copy(items = row.items.filterNot { item ->
+                        val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                            item.apiType.equals("tv", ignoreCase = true) ||
+                            item.apiType.equals("show", ignoreCase = true)
+                        if (isSeries) item.id in seriesIds else item.id in movieIds
+                    })
+                }.filter { it.items.isNotEmpty() }
+            } else {
+                filteredRows
+            }
             state.copy(
-                catalogRows = filteredRows
+                catalogRows = hiddenWatchedRows
             )
         }
     }
@@ -928,12 +948,19 @@ class SearchViewModel @Inject constructor(
     private suspend fun loadDiscoverCatalogs() {
         if (_uiState.value.discoverLocation == DiscoverLocation.OFF) return
         _uiState.update { it.copy(discoverLoading = true) }
-        val addons = try {
-            searchAddons()
-        } catch (error: CancellationException) {
-            throw error
+        val movieGenres = try {
+            tmdbMetadataService.fetchDiscoverGenres(TmdbEntityMediaType.MOVIE)
         } catch (error: Exception) {
-            android.util.Log.e("SearchViewModel", "Failed to load category sources", error)
+            emptyList()
+        }
+        val tvGenres = try {
+            tmdbMetadataService.fetchDiscoverGenres(TmdbEntityMediaType.TV)
+        } catch (error: Exception) {
+            emptyList()
+        }
+        tmdbMovieGenreIds = movieGenres.associate { it.name.lowercase(Locale.ROOT) to it.id }
+        tmdbTvGenreIds = tvGenres.associate { it.name.lowercase(Locale.ROOT) to it.id }
+        if (movieGenres.isEmpty() && tvGenres.isEmpty()) {
             _uiState.update {
                 it.copy(
                     discoverInitialized = true,
@@ -944,30 +971,35 @@ class SearchViewModel @Inject constructor(
             return
         }
 
-        val discoverCatalogs = addons.flatMap { addon ->
-            addon.catalogs
-                .filter { catalog ->
-                    !(catalog.supportsExtra("search") &&
-                        catalog.extra.any { it.name.equals("search", ignoreCase = true) && it.isRequired })
-                }
-                .map { catalog ->
-                    val genres = catalog.extra
-                        .firstOrNull { it.name.equals("genre", ignoreCase = true) }
-                        ?.options
-                        .orEmpty()
-                    DiscoverCatalog(
-                        key = catalogRowLegacyKey(addon.id, catalog.apiType, catalog.id),
-                        addonId = addon.id,
-                        addonName = addon.displayName,
-                        addonBaseUrl = addon.baseUrl,
-                        catalogId = catalog.id,
-                        catalogName = catalog.name,
-                        type = catalog.apiType,
-                        genres = genres,
-                        supportsSkip = catalog.supportsExtra("skip"),
-                        skipStep = catalog.skipStep()
-                    )
-                }
+        val discoverCatalogs = buildList {
+            add(
+                DiscoverCatalog(
+                    key = "tmdb:movie:all",
+                    addonId = "tmdb",
+                    addonName = "TMDB",
+                    addonBaseUrl = "",
+                    catalogId = "",
+                    catalogName = "Movies",
+                    type = "movie",
+                    genres = movieGenres.map { it.name },
+                    supportsSkip = true,
+                    skipStep = 20
+                )
+            )
+            add(
+                DiscoverCatalog(
+                    key = "tmdb:tv:all",
+                    addonId = "tmdb",
+                    addonName = "TMDB",
+                    addonBaseUrl = "",
+                    catalogId = "",
+                    catalogName = "Series",
+                    type = "series",
+                    genres = tvGenres.map { it.name },
+                    supportsSkip = true,
+                    skipStep = 20
+                )
+            )
         }
 
         val selectedCatalog = resolveDiscoverCatalog(
@@ -975,7 +1007,7 @@ class SearchViewModel @Inject constructor(
             preferredKey = discoverSelectionDataStore.getSelectedCatalogKey(),
             currentKey = _uiState.value.selectedDiscoverCatalogKey
         )
-        val selectedType = selectedCatalog?.type ?: "movie"
+        val selectedType = "all"
         val selectedGenre: String? = null
 
         _uiState.update {
@@ -1006,11 +1038,12 @@ class SearchViewModel @Inject constructor(
 
     private fun selectDiscoverType(type: String) {
         val catalogs = _uiState.value.discoverCatalogs
-        val selectedCatalog = pickDiscoverCatalog(
-            catalogs = catalogs,
-            selectedType = type,
-            preferredKey = _uiState.value.selectedDiscoverCatalogKey
-        )
+        val selectedCatalog = if (type.equals("all", ignoreCase = true)) null else
+            pickDiscoverCatalog(
+                catalogs = catalogs,
+                selectedType = type,
+                preferredKey = _uiState.value.selectedDiscoverCatalogKey
+            )
         val selectedGenre: String? = null
         _uiState.update {
             it.copy(
@@ -1156,19 +1189,50 @@ class SearchViewModel @Inject constructor(
                                 catalog.genres.firstOrNull { it.equals(selected, ignoreCase = true) }
                             }
                             val result = try {
-                                catalogRepository.getCatalog(
-                                    addonBaseUrl = catalog.addonBaseUrl,
-                                    addonId = catalog.addonId,
-                                    addonName = catalog.addonName,
-                                    catalogId = catalog.catalogId,
-                                    catalogName = catalog.catalogName,
-                                    type = catalog.type,
-                                    skip = if (reset) 0 else state.discoverSourcePages[catalog.key] ?: 0,
-                                    skipStep = catalog.skipStep,
-                                    extraArgs = genreArgument?.let { mapOf("genre" to it) }.orEmpty(),
-                                    supportsSkip = catalog.supportsSkip,
-                                    posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
-                                ).first { it !is NetworkResult.Loading }
+                                if (catalog.addonId == "tmdb") {
+                                    val mediaType = if (catalog.type.equals("series", ignoreCase = true) ||
+                                        catalog.type.equals("tv", ignoreCase = true) ||
+                                        catalog.type.equals("show", ignoreCase = true)
+                                    ) TmdbEntityMediaType.TV else TmdbEntityMediaType.MOVIE
+                                    val genreId = state.selectedDiscoverGenre?.let { selected ->
+                                        val map = if (mediaType == TmdbEntityMediaType.TV) tmdbTvGenreIds else tmdbMovieGenreIds
+                                        map[selected.lowercase(Locale.ROOT)]
+                                    }
+                                    val page = if (reset) 1 else
+                                        (state.discoverSourcePages[catalog.key]?.coerceAtLeast(1) ?: 1)
+                                    val tmdbPage = tmdbMetadataService.fetchDiscoverCategoryPage(
+                                        mediaType = mediaType,
+                                        genreId = genreId,
+                                        page = page
+                                    )
+                                    val row = CatalogRow(
+                                        addonId = "tmdb",
+                                        addonName = "TMDB",
+                                        addonBaseUrl = "",
+                                        catalogId = "tmdb:${catalog.type}:${genreId ?: 0}",
+                                        catalogName = state.selectedDiscoverGenre ?: if (mediaType == TmdbEntityMediaType.TV) "Series" else "Movies",
+                                        type = if (mediaType == TmdbEntityMediaType.TV) ContentType.SERIES else ContentType.MOVIE,
+                                        rawType = if (mediaType == TmdbEntityMediaType.TV) "series" else "movie",
+                                        items = tmdbPage.items,
+                                        hasMore = tmdbPage.hasMore,
+                                        currentPage = page
+                                    )
+                                    NetworkResult.Success(row)
+                                } else {
+                                    catalogRepository.getCatalog(
+                                        addonBaseUrl = catalog.addonBaseUrl,
+                                        addonId = catalog.addonId,
+                                        addonName = catalog.addonName,
+                                        catalogId = catalog.catalogId,
+                                        catalogName = catalog.catalogName,
+                                        type = catalog.type,
+                                        skip = if (reset) 0 else state.discoverSourcePages[catalog.key] ?: 0,
+                                        skipStep = catalog.skipStep,
+                                        extraArgs = genreArgument?.let { mapOf("genre" to it) }.orEmpty(),
+                                        supportsSkip = catalog.supportsSkip,
+                                        posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
+                                    ).first { it !is NetworkResult.Loading }
+                                }
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (error: Exception) {
@@ -1201,6 +1265,18 @@ class SearchViewModel @Inject constructor(
             } else {
                 rawDeduped
             }
+            val hiddenWatched = if (state.hideWatchedContent) {
+                val movieIds = _watchedMovieIds.value
+                val seriesIds = _watchedSeriesIds.value
+                deduped.filterNot { item ->
+                    val isSeries = item.apiType.equals("series", ignoreCase = true) ||
+                        item.apiType.equals("tv", ignoreCase = true) ||
+                        item.apiType.equals("show", ignoreCase = true)
+                    if (isSeries) item.id in seriesIds else item.id in movieIds
+                }
+            } else {
+                deduped
+            }
             val shouldRevealBatch = !reset && revealBatchAfterNextDiscoverFetch
             val visibleLimit = if (reset) {
                 DISCOVER_INITIAL_LIMIT
@@ -1210,8 +1286,8 @@ class SearchViewModel @Inject constructor(
             } else {
                 visibleCountBeforeRequest.coerceAtLeast(DISCOVER_INITIAL_LIMIT)
             }
-            val visible = deduped.take(visibleLimit)
-            val pending = deduped.drop(visibleLimit)
+            val visible = hiddenWatched.take(visibleLimit)
+            val pending = hiddenWatched.drop(visibleLimit)
             val nextPages = if (reset) mutableMapOf() else state.discoverSourcePages.toMutableMap()
             val sourcesWithMore = if (reset) mutableSetOf() else state.discoverSourcesWithMore.toMutableSet()
             var failedSources = 0

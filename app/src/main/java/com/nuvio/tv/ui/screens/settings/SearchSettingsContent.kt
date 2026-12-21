@@ -10,6 +10,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,9 +45,24 @@ class SearchSettingsViewModel @Inject constructor(
 @Composable
 fun SearchSettingsContent(
     initialFocusRequester: FocusRequester?,
+    onSelectCategory: (SettingsCategory) -> Unit,
     viewModel: SearchSettingsViewModel = hiltViewModel()
 ) {
-    val recentSearches by viewModel.recentSearches.collectAsState(initial = emptyList())
+    var query by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
+    val options = listOf(
+        SettingsCategory.APPEARANCE to "Appearance",
+        SettingsCategory.LAYOUT to "Layout",
+        SettingsCategory.CONTENT_DISCOVERY to "Content Discovery",
+        SettingsCategory.PLAYBACK to "Playback",
+        SettingsCategory.MENU_FEATURES to "Pages",
+        SettingsCategory.INTEGRATION to "Integrations",
+        SettingsCategory.TRACKING to "Tracking",
+        SettingsCategory.VPN to "VPN",
+        SettingsCategory.ADVANCED to "Advanced",
+        SettingsCategory.ABOUT to "About"
+    ).filter { (_, name) -> query.isBlank() || name.contains(query, ignoreCase = true) }
+
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
@@ -57,24 +77,47 @@ fun SearchSettingsContent(
             contentPadding = PaddingValues(bottom = 56.dp),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
         ) {
-            item(key = "search_history") {
-                SettingsGroupCard(title = stringResource(R.string.settings_search_history)) {
-                    if (recentSearches.isEmpty()) {
-                        SettingsNote(text = stringResource(R.string.settings_search_history_empty))
-                    } else {
-                        SettingsActionRow(
-                            title = stringResource(R.string.settings_search_clear_history),
-                            subtitle = stringResource(
-                                R.string.settings_search_history_count,
-                                recentSearches.size
-                            ),
-                            onClick = viewModel::clearHistory,
-                            modifier = if (initialFocusRequester != null) {
-                                Modifier.focusRequester(initialFocusRequester)
-                            } else {
-                                Modifier
+            item(key = "settings_search_field") {
+                SettingsGroupCard(title = "Search") {
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(initialFocusRequester ?: searchFocusRequester),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = NuvioTheme.colors.TextPrimary),
+                        cursorBrush = SolidColor(NuvioTheme.colors.Primary),
+                        singleLine = true,
+                        decorationBox = { innerTextField ->
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                            ) {
+                                if (query.isBlank()) {
+                                    androidx.tv.material3.Text(
+                                        "Search settings...",
+                                        color = NuvioTheme.colors.TextTertiary
+                                    )
+                                }
+                                innerTextField()
                             }
+                        }
+                    )
+                }
+            }
+            item(key = "settings_search_results") {
+                SettingsGroupCard(title = "Results") {
+                    if (options.isEmpty()) {
+                        SettingsNote(text = "No matching settings")
+                    } else {
+                        options.forEach { (category, name) ->
+                        SettingsActionRow(
+                            title = name,
+                            subtitle = null,
+                            onClick = { onSelectCategory(category) }
                         )
+                        }
                     }
                 }
             }

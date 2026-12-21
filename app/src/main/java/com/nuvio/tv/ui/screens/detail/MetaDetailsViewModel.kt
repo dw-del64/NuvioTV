@@ -1197,7 +1197,7 @@ class MetaDetailsViewModel @Inject constructor(
         if (imdbId != null && imdbId == parentalGuideImdbId) return
         parentalGuideJob?.cancel()
         parentalGuideImdbId = imdbId
-        val enabled = imdbId != null && playerSettingsDataStore.playerSettings.first().parentalGuideEnabled
+        val enabled = imdbId != null
         _uiState.update { it.copy(parentalGuide = emptyList(), parentalGuidePending = enabled) }
         if (!enabled) return
         parentalGuideJob = viewModelScope.launch {
@@ -1805,11 +1805,11 @@ class MetaDetailsViewModel @Inject constructor(
             )
         }
 
-        if (enrichment != null && settings.useProductions && enrichment.productionCompanies.isNotEmpty()) {
+        if (enrichment != null && enrichment.productionCompanies.isNotEmpty()) {
             updated = updated.copy(productionCompanies = enrichment.productionCompanies)
         }
 
-        if (enrichment != null && settings.useNetworks && enrichment.networks.isNotEmpty()) {
+        if (enrichment != null && enrichment.networks.isNotEmpty()) {
             updated = updated.copy(networks = enrichment.networks)
         }
 

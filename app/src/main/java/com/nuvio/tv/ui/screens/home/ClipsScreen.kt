@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,8 @@ import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.delay
+import kotlin.random.Random
+import coil3.compose.AsyncImage
 
 private data class ClipCandidate(
     val item: MetaPreview,
@@ -55,6 +58,7 @@ fun ClipsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val watchedSeriesIds by viewModel.fullyWatchedSeriesIds.fullyWatchedSeriesIds.collectAsState()
     var candidateIndex by remember { mutableIntStateOf(0) }
+    val playedClipIds = remember { mutableStateOf(mutableSetOf<String>()) }
     val candidates = remember(uiState.catalogRows, uiState.movieWatchedStatus, watchedSeriesIds) {
         uiState.catalogRows.asSequence()
             .flatMap { row -> row.items.asSequence().map { row to it } }
@@ -77,9 +81,23 @@ fun ClipsScreen(
             .distinctBy { (_, item) -> "${item.apiType}:${item.id}" }
             .map { (row, item) -> ClipCandidate(item, item.sourceAddonBaseUrl ?: row.addonBaseUrl) }
             .take(100)
+            .shuffled(Random(System.currentTimeMillis()))
             .toList()
     }
     val candidate = candidates.getOrNull(candidateIndex)
+    fun advanceClip() {
+        if (candidates.isEmpty()) return
+        candidate?.item?.id?.let(playedClipIds.value::add)
+        val available = candidates.indices.filter { index ->
+            candidates[index].item.id !in playedClipIds.value
+        }
+        candidateIndex = if (available.isEmpty()) {
+            playedClipIds.value.clear()
+            Random.nextInt(candidates.size)
+        } else {
+            available.random(Random)
+        }
+    }
     var directVideoUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
     var directAudioUrl by remember(candidate?.item?.id, candidate?.item?.apiType) { mutableStateOf<String?>(null) }
     val videoUrl = directVideoUrl ?: candidate?.let { viewModel.trailerPreviewUrlsState[it.item.id] }
@@ -89,6 +107,9 @@ fun ClipsScreen(
 
     LaunchedEffect(candidates.map { it.item.id to it.item.apiType }) {
         candidateIndex = 0
+    }
+    LaunchedEffect(candidate?.item?.id) {
+        candidate?.item?.id?.let(playedClipIds.value::add)
     }
     LaunchedEffect(candidate?.item?.id, candidate?.item?.apiType) {
         val item = candidate?.item ?: return@LaunchedEffect
@@ -152,9 +173,7 @@ fun ClipsScreen(
                 videoUrl = url,
                 audioUrl = audioUrl,
                 muted = true,
-                onEnded = {
-                    if (candidates.isNotEmpty()) candidateIndex = (candidateIndex + 1) % candidates.size
-                }
+                onEnded = ::advanceClip
             )
         }
     }
@@ -173,6 +192,14 @@ fun ClipsScreen(
             .padding(NuvioTheme.spacing.xxxl),
         contentAlignment = Alignment.BottomStart
     ) {
+        candidate?.item?.backdropUrl?.takeIf(String::isNotBlank)?.let { backdrop ->
+            AsyncImage(
+                model = backdrop,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         when {
             candidate != null -> {
                 Column(
@@ -180,13 +207,8 @@ fun ClipsScreen(
                     verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                 ) {
                     Text(
-                        text = stringResource(R.string.clips_trailers_now_playing),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = NuvioTheme.colors.TextSecondary
-                    )
-                    Text(
                         text = candidate.item.name,
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineMedium,
                         color = NuvioTheme.colors.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -217,11 +239,7 @@ fun ClipsScreen(
                         }
                     }
                     Button(
-                        onClick = {
-                            if (candidates.isNotEmpty()) {
-                                candidateIndex = (candidateIndex + 1) % candidates.size
-                            }
-                        }
+                        onClick = ::advanceClip
                     ) {
                         Text(stringResource(R.string.clips_next_trailer))
                     }

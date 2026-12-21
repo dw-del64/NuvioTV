@@ -13,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -44,6 +45,8 @@ class CastDetailViewModel @Inject constructor(
 
     private val _posterCardCornerRadiusDp = MutableStateFlow(12)
     val posterCardCornerRadiusDp: StateFlow<Int> = _posterCardCornerRadiusDp.asStateFlow()
+    private val _hideWatchedContent = MutableStateFlow(false)
+    val hideWatchedContent: StateFlow<Boolean> = _hideWatchedContent.asStateFlow()
 
     init {
         posterOptions.bind(viewModelScope)
@@ -52,6 +55,11 @@ class CastDetailViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.posterCardCornerRadiusDp
                 .collect { _posterCardCornerRadiusDp.value = it }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.hideWatchedContent
+                .distinctUntilChanged()
+                .collect { _hideWatchedContent.value = it }
         }
     }
 

@@ -241,6 +241,7 @@ class SearchViewModelPaginationTest {
         return SearchViewModel(
             addonRepository = SingleAddonRepository(addon),
             catalogRepository = repository,
+            tmdbMetadataService = mockk(relaxed = true),
             metaRepository = mockk(relaxed = true),
             discoverSelectionDataStore = mockk(relaxed = true),
             layoutPreferenceDataStore = layoutPreferences,

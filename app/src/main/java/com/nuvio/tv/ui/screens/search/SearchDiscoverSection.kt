@@ -130,10 +130,6 @@ internal fun DiscoverSection(
     val localContext = LocalContext.current
     fun localizedTypeLabel(type: String): String = localizedContentType(localContext, type)
 
-    val availableTypes = remember(uiState.discoverCatalogs) {
-        uiState.discoverCatalogs.map { it.type }.distinct()
-    }
-    val selectedTypeLabel = localizedTypeLabel(uiState.selectedDiscoverType)
     val selectedGenreLabel = uiState.selectedDiscoverGenre?.let { localizedGenreLabel(it) }
         ?: stringResource(R.string.discover_genre_default)
 
@@ -153,26 +149,21 @@ internal fun DiscoverSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
         ) {
-            DiscoverDropdownPicker(
-                modifier = Modifier.weight(1f)
-                    .focusRequester(filterFocusRequester),
-                title = stringResource(R.string.discover_filter_type),
-                value = selectedTypeLabel,
-                selectedValue = uiState.selectedDiscoverType,
-                expanded = expandedPicker == "type",
-                options = availableTypes.map { type ->
-                    val label = localizedTypeLabel(type)
-                    DiscoverOption(label, type)
-                },
-                onExpandedChange = { shouldExpand ->
-                    expandedPicker = if (shouldExpand) "type" else null
-                },
-                onSelect = { option ->
-                    onSelectType(option.value)
-                    expandedPicker = null
-                },
-                blockFocus = blockFilterFocus
-            )
+            listOf(
+                "all" to "All",
+                "movie" to "Movies",
+                "series" to "Series"
+            ).forEach { (value, label) ->
+                val selected = uiState.selectedDiscoverType.equals(value, ignoreCase = true)
+                Button(
+                    onClick = { onSelectType(value) },
+                    modifier = Modifier.weight(1f)
+                        .then(if (value == "all") Modifier.focusRequester(filterFocusRequester) else Modifier),
+                    enabled = !blockFilterFocus
+                ) {
+                    Text(label)
+                }
+            }
 
             DiscoverDropdownPicker(
                 modifier = Modifier.weight(2f),

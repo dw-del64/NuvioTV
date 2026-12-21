@@ -681,6 +681,8 @@ fun SettingsScreen(
                                 onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
                                 onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                                 onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
+                                onSelectSettingsCategory = { category -> selectedCategory = category },
+                                onSelectSettingsCategory = { category -> selectedCategory = category }
                             )
                         }
                     }
@@ -875,6 +877,7 @@ private fun SettingsDetailPane(
     onNavigateToAuthQrSignIn: () -> Unit,
     onNavigateToSupportersContributors: () -> Unit,
     onNavigateToLicensesAttributions: () -> Unit,
+    onSelectSettingsCategory: (SettingsCategory) -> Unit,
 ) {
     when (selectedCategory) {
         SettingsCategory.SEARCH -> SearchSettingsContent(
@@ -882,7 +885,8 @@ private fun SettingsDetailPane(
                 contentFocusRequesters[SettingsCategory.SEARCH]
             } else {
                 null
-            }
+            },
+            onSelectCategory = onSelectSettingsCategory
         )
         SettingsCategory.EXPERIENCE -> EssentialAdvancedSettingsContent(
             experienceModeViewModel = experienceModeViewModel,

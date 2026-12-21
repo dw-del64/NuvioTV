@@ -137,7 +137,6 @@ internal suspend fun requestLibraryFocus(
 
 private enum class LibraryViewMode {
     Saved,
-    Cloud,
     Servers
 }
 
@@ -161,8 +160,6 @@ fun LibraryScreen(
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsState()
     val userRatings by viewModel.userRatings.collectAsState()
-    val activityContext = LocalContext.current
-    val scope = rememberCoroutineScope()
     var showDeleteConfirm by remember(uiState.showManageDialog) { mutableStateOf(false) }
     var expandedPicker by remember { mutableStateOf<String?>(null) }
     var selectedViewMode by rememberSaveable { mutableStateOf(LibraryViewMode.Saved) }
@@ -173,9 +170,6 @@ fun LibraryScreen(
         LibraryViewMode.entries.filter { it != LibraryViewMode.Servers || hasServers }
     }
     val viewMode = selectedViewMode.takeIf { it in viewModes } ?: LibraryViewMode.Saved
-    var activeCloudItem by remember { mutableStateOf<CloudLibraryItem?>(null) }
-    var pendingCloudPlayback by remember { mutableStateOf<CloudLibraryPlaybackInfo?>(null) }
-    var showCloudPlayerChoice by remember { mutableStateOf(false) }
     val primaryFocusRequester = remember { FocusRequester() }
     val selectorFocusRequester = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
@@ -209,27 +203,6 @@ fun LibraryScreen(
             height = (uiState.posterCardWidthDp * 3 / 2).dp,
             cornerRadius = uiState.posterCardCornerRadiusDp.dp
         )
-    }
-
-    val routeCloudPlayback: (CloudLibraryPlaybackInfo) -> Unit = { info ->
-        scope.launch {
-            when (viewModel.getPlayerPreference()) {
-                PlayerPreference.INTERNAL -> onCloudPlaybackResolved(info)
-                PlayerPreference.EXTERNAL -> {
-                    viewModel.launchCloudPlaybackExternally(info, activityContext)
-                }
-                PlayerPreference.ASK_EVERY_TIME -> {
-                    pendingCloudPlayback = info
-                    showCloudPlayerChoice = true
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(viewMode, uiState.cloudLibrary.isEnabled, uiState.cloudLibrary.isLoaded, uiState.cloudLibrarySettingsVersion) {
-        if (viewMode == LibraryViewMode.Cloud) {
-            viewModel.ensureCloudLibraryLoaded()
-        }
     }
 
     LaunchedEffect(viewMode, servers.revision) {
@@ -357,7 +330,6 @@ fun LibraryScreen(
                 )
                 Text(
                     text = when {
-                        viewMode == LibraryViewMode.Cloud -> stringResource(R.string.library_source_cloud).uppercase()
                         viewMode == LibraryViewMode.Servers -> stringResource(R.string.library_source_servers).uppercase()
                         uiState.sourceMode == LibrarySourceMode.TRAKT -> "TRAKT"
                         uiState.sourceMode == LibrarySourceMode.SIMKL -> "SIMKL"
@@ -382,29 +354,7 @@ fun LibraryScreen(
                     selectedViewMode = mode
                     expandedPicker = null
                 },
-                // Refresh belongs to the cloud view only, pinned right in line with the tabs.
-                trailing = if (viewMode == LibraryViewMode.Cloud) {
-                    {
-                        Button(
-                            onClick = viewModel::refreshCloudLibrary,
-                            enabled = !uiState.cloudLibrary.isRefreshing,
-                            colors = ButtonDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundCard,
-                                contentColor = NuvioTheme.colors.TextPrimary
-                            )
-                        ) {
-                            Text(
-                                if (uiState.cloudLibrary.isRefreshing) {
-                                    stringResource(R.string.library_syncing_btn)
-                                } else {
-                                    stringResource(R.string.cloud_library_refresh)
-                                }
-                            )
-                        }
-                    }
-                } else {
-                    null
-                }
+                trailing = null
             )
         }
 
@@ -543,87 +493,6 @@ fun LibraryScreen(
                 onSeeAll = { row -> onNavigateToCatalogSeeAll(row.catalogId, row.addonId, row.apiType) },
                 onItemLongPress = { item, addonBaseUrl -> viewModel.posterOptions.show(item, addonBaseUrl) }
             )
-        } else {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                CloudLibrarySelectorsRow(
-                    providerOptions = uiState.availableCloudProviders,
-                    typeOptions = uiState.availableCloudTypes,
-                    selectedProviderId = uiState.selectedCloudProviderId,
-                    selectedType = uiState.selectedCloudType,
-                    upFocusRequester = primaryFocusRequester,
-                    expandedPicker = expandedPicker,
-                    onExpandedChange = { picker, shouldExpand ->
-                        expandedPicker = if (shouldExpand) picker else null
-                    },
-                    onSelectProvider = { providerId ->
-                        viewModel.onSelectCloudProvider(providerId)
-                        expandedPicker = null
-                    },
-                    onSelectType = { type ->
-                        viewModel.onSelectCloudType(type)
-                        expandedPicker = null
-                    }
-                )
-            }
-
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                CloudLibrarySearchRow(
-                    query = uiState.cloudSearchQuery,
-                    onQueryChange = viewModel::onCloudSearchQueryChange
-                )
-            }
-
-            if (uiState.cloudLibrary.isRefreshing && uiState.visibleCloudItems.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    CloudLibraryLoadingState()
-                }
-            } else if (!uiState.cloudLibrary.isEnabled) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyScreenState(
-                        title = stringResource(R.string.cloud_library_disabled_title),
-                        subtitle = stringResource(R.string.cloud_library_disabled_message),
-                        icon = Icons.Default.BookmarkBorder,
-                        height = 260.dp
-                    )
-                }
-            } else if (!uiState.cloudLibrary.hasConnectedProvider) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyScreenState(
-                        title = stringResource(R.string.cloud_library_connect_title),
-                        subtitle = stringResource(R.string.cloud_library_connect_message),
-                        icon = Icons.Default.BookmarkBorder,
-                        height = 260.dp
-                    )
-                }
-            } else if (uiState.visibleCloudItems.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyScreenState(
-                        title = stringResource(R.string.cloud_library_empty_title),
-                        subtitle = stringResource(R.string.cloud_library_empty_message),
-                        icon = Icons.Default.BookmarkBorder,
-                        height = 260.dp
-                    )
-                }
-            }
-
-            items(
-                items = uiState.visibleCloudItems,
-                key = { it.stableKey },
-                span = { GridItemSpan(maxLineSpan) }
-            ) { item ->
-                CloudLibraryCard(
-                    item = item,
-                    isResolving = uiState.resolvingCloudFileKey?.startsWith(item.stableKey) == true,
-                    onClick = {
-                        val playableFiles = item.playableFiles
-                        when (playableFiles.size) {
-                            0 -> viewModel.onCloudItemHasNoPlayableFiles()
-                            1 -> viewModel.resolveCloudPlayback(item, playableFiles.first(), routeCloudPlayback)
-                            else -> activeCloudItem = item
-                        }
-                    }
-                )
-            }
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm)) }
@@ -668,42 +537,6 @@ fun LibraryScreen(
             onPrivacyChanged = viewModel::onUpdateEditorPrivacy,
             onSave = viewModel::onSubmitEditor,
             onCancel = viewModel::onCancelEditor
-        )
-    }
-
-    activeCloudItem?.let { item ->
-        CloudFilePickerDialog(
-            item = item,
-            resolvingFileKey = uiState.resolvingCloudFileKey,
-            onPlay = { file ->
-                viewModel.resolveCloudPlayback(item, file) { info ->
-                    activeCloudItem = null
-                    routeCloudPlayback(info)
-                }
-            },
-            onDismiss = { activeCloudItem = null }
-        )
-    }
-
-    if (showCloudPlayerChoice && pendingCloudPlayback != null) {
-        PlayerChoiceDialog(
-            onInternalSelected = {
-                showCloudPlayerChoice = false
-                pendingCloudPlayback?.let(onCloudPlaybackResolved)
-                pendingCloudPlayback = null
-            },
-            onExternalSelected = {
-                showCloudPlayerChoice = false
-                val info = pendingCloudPlayback
-                pendingCloudPlayback = null
-                if (info != null) {
-                    scope.launch { viewModel.launchCloudPlaybackExternally(info, activityContext) }
-                }
-            },
-            onDismiss = {
-                showCloudPlayerChoice = false
-                pendingCloudPlayback = null
-            }
         )
     }
 
@@ -770,7 +603,6 @@ private fun LibraryViewModeRow(
                     Text(
                         text = when (mode) {
                             LibraryViewMode.Saved -> stringResource(R.string.library_source_saved)
-                            LibraryViewMode.Cloud -> stringResource(R.string.library_source_cloud)
                             LibraryViewMode.Servers -> stringResource(R.string.library_source_servers)
                         }
                     )

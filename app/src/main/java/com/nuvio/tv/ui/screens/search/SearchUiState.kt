@@ -72,7 +72,7 @@ internal fun discoverGenresForType(
     catalogs: List<DiscoverCatalog>,
     type: String
 ): List<String> = catalogs.asSequence()
-    .filter { it.type.equals(type, ignoreCase = true) }
+    .filter { type.equals("all", ignoreCase = true) || it.type.equals(type, ignoreCase = true) }
     .flatMap { it.genres.asSequence() }
     .map(String::trim)
     .filter(String::isNotEmpty)
@@ -85,6 +85,6 @@ internal fun discoverCatalogsForGenre(
     type: String,
     genre: String?
 ): List<DiscoverCatalog> = catalogs.filter { catalog ->
-    catalog.type.equals(type, ignoreCase = true) &&
+    (type.equals("all", ignoreCase = true) || catalog.type.equals(type, ignoreCase = true)) &&
         (genre.isNullOrBlank() || catalog.genres.any { it.equals(genre, ignoreCase = true) })
 }
