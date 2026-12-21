@@ -88,6 +88,7 @@ data class FolderDetailUiState(
     val posterCardWidthDp: Int = 126,
     val posterCardHeightDp: Int = 189,
     val posterCardCornerRadiusDp: Int = 12,
+    val hideWatchedContent: Boolean = false,
     val tabs: List<FolderTab> = emptyList(),
     val selectedTabIndex: Int = 0,
     val isLoading: Boolean = true,
@@ -206,6 +207,28 @@ class FolderDetailViewModel @Inject constructor(
                 continueTrailerInDetails = enabled
             }
         }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.hideWatchedContent.collectLatest { enabled ->
+                if (!enabled) {
+                    loadFolder()
+                    return@collectLatest
+                }
+                _uiState.update { state ->
+                    val filteredTabs = state.tabs.map { tab ->
+                        val row = tab.catalogRow ?: return@map tab
+                        val items = if (enabled) {
+                            row.items.filterNot { item ->
+                                state.movieWatchedStatus[
+                                    com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
+                                ] == true
+                            }
+                        } else row.items
+                        tab.copy(catalogRow = row.copy(items = items))
+                    }
+                    state.copy(hideWatchedContent = enabled, tabs = filteredTabs)
+                }
+            }
+        }
     }
 
     private fun observeWatchedStatusCombined() {
@@ -228,7 +251,15 @@ class FolderDetailViewModel @Inject constructor(
                     newStatus[key] = isWatched
                 }
                 _uiState.update { s ->
-                    if (s.movieWatchedStatus == newStatus) s else s.copy(movieWatchedStatus = newStatus)
+                    val filteredTabs = if (s.hideWatchedContent) {
+                        s.tabs.map { tab ->
+                            val row = tab.catalogRow ?: return@map tab
+                            tab.copy(catalogRow = row.copy(items = row.items.filterNot { item ->
+                    newStatus[com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)] == true
+                            }))
+                        }
+                    } else s.tabs
+                    s.copy(movieWatchedStatus = newStatus, tabs = filteredTabs)
                 }
                 rebuildFollowLayoutState()
             }

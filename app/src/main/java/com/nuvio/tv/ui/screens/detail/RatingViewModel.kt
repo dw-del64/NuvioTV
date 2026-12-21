@@ -53,6 +53,8 @@ class RatingViewModel @Inject constructor(
 ) : ViewModel() {
     private val _results = MutableSharedFlow<RatingResult>(extraBufferCapacity = 1)
     val results: SharedFlow<RatingResult> = _results.asSharedFlow()
+    private val pendingHistorySyncProviders =
+        mutableMapOf<String, MutableSet<com.nuvio.tv.core.tracking.TrackingProviderId>>()
 
     fun observe(media: TrackingMediaReference): Flow<UserRatingState> =
         ratings.observe(media).let { flow -> flow.map(::UserRatingState) }
@@ -85,6 +87,9 @@ class RatingViewModel @Inject constructor(
                             ?.progressPercent?.let { it >= 100f } == true
                     }.getOrDefault(false)
                     val shouldSyncHistory = previousRating == null && !alreadyWatched
+                    val mediaKey = media.stableKey
+                    val shouldRetryHistory = pendingHistorySyncProviders[mediaKey]?.isNotEmpty() == true
+                    val shouldWriteHistory = shouldSyncHistory || shouldRetryHistory
                     val itemType = when (media.kind) {
                         TrackingMediaKind.MOVIE -> "movie"
                         TrackingMediaKind.SHOW, TrackingMediaKind.ANIME -> "series"
@@ -128,9 +133,15 @@ class RatingViewModel @Inject constructor(
                         libraryRepository.toggleDefault(input)
                     }
                     if (media.kind == TrackingMediaKind.MOVIE) {
-                        if (shouldSyncHistory) {
+                        if (shouldWriteHistory) {
                             val activeProfileId = profileManager.activeProfileId.value
+                            val pendingProviders = pendingHistorySyncProviders.getOrPut(mediaKey) {
+                                historyWriters.writers()
+                                    .map { it.providerId }
+                                    .filterTo(mutableSetOf()) { trackingProviders.isAuthenticated(it) }
+                            }
                             for (writer in historyWriters.writers()) {
+                                if (writer.providerId !in pendingProviders) continue
                                 if (!trackingProviders.isAuthenticated(writer.providerId)) continue
                                 val result = runCatching {
                                     writer.addToHistory(
@@ -138,8 +149,13 @@ class RatingViewModel @Inject constructor(
                                         listOf(TrackingHistoryItem(media = media, watchedAtEpochMs = now))
                                     )
                                 }.getOrDefault(com.nuvio.tv.core.tracking.TrackingMutationResult(attemptedCount = 1, notFoundCount = 1))
-                                if (!result.isComplete) syncFailed = true
+                                if (result.isComplete) {
+                                    pendingProviders.remove(writer.providerId)
+                                } else {
+                                    syncFailed = true
+                                }
                             }
+                            if (pendingProviders.isEmpty()) pendingHistorySyncProviders.remove(mediaKey)
                         }
                     }
                 }
