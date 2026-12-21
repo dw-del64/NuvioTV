@@ -844,6 +844,7 @@ fun SettingsScreen(
                         onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
                         onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                         onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
+                        onSelectSettingsCategory = { category -> selectedCategory = category },
                     )
                 }
             }
