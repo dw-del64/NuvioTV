@@ -134,8 +134,14 @@ class CastDetailViewModel @Inject constructor(
                             tvCredits = detail.tvCredits.withCustomPosterUrls(effectivePattern)
                         )
                     } else detail
-                    val moreLikeThis = fetchPersonMoreLikeThis(overlaidDetail)
-                    _uiState.value = CastDetailUiState.Success(overlaidDetail, moreLikeThis)
+                    _uiState.value = CastDetailUiState.Success(overlaidDetail)
+                    viewModelScope.launch {
+                        val moreLikeThis = fetchPersonMoreLikeThis(overlaidDetail)
+                        val current = _uiState.value as? CastDetailUiState.Success
+                        if (current?.personDetail?.tmdbId == overlaidDetail.tmdbId) {
+                            _uiState.value = current.copy(moreLikeThis = moreLikeThis)
+                        }
+                    }
                 } else {
                     _uiState.value = CastDetailUiState.Error(
                         context.getString(R.string.cast_error_load_details_for, personName)
