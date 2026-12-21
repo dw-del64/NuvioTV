@@ -682,7 +682,6 @@ fun SettingsScreen(
                                 onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                                 onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
                                 onSelectSettingsCategory = { category -> selectedCategory = category },
-                                onSelectSettingsCategory = { category -> selectedCategory = category }
                             )
                         }
                     }

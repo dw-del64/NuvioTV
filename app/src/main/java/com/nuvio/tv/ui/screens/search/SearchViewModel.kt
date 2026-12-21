@@ -924,7 +924,7 @@ class SearchViewModel @Inject constructor(
             }
             val hiddenWatchedRows = if (_uiState.value.hideWatchedContent) {
                 val movieIds = _watchedMovieIds.value
-                val seriesIds = _watchedSeriesIds.value
+                val seriesIds = watchedSeriesIds.value
                 filteredRows.map { row ->
                     row.copy(items = row.items.filterNot { item ->
                         val isSeries = item.apiType.equals("series", ignoreCase = true) ||
@@ -1009,6 +1009,7 @@ class SearchViewModel @Inject constructor(
         )
         val selectedType = "all"
         val selectedGenre: String? = null
+        val addons = searchAddons()
 
         _uiState.update {
             it.copy(
@@ -1267,7 +1268,7 @@ class SearchViewModel @Inject constructor(
             }
             val hiddenWatched = if (state.hideWatchedContent) {
                 val movieIds = _watchedMovieIds.value
-                val seriesIds = _watchedSeriesIds.value
+                val seriesIds = watchedSeriesIds.value
                 deduped.filterNot { item ->
                     val isSeries = item.apiType.equals("series", ignoreCase = true) ||
                         item.apiType.equals("tv", ignoreCase = true) ||
