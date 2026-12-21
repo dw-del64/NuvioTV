@@ -255,13 +255,16 @@ class TmdbMetadataServiceTest {
             )
         )
         coEvery {
-            api.discoverMovies(any(), any(), any(), any(), any(), any(), any())
+            api.discoverMovies(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
         } answers {
             movieCalls += MovieDiscoverCall(
-                sortBy = arg(3),
-                withCompanies = arg(4),
-                releaseDateLte = arg(5),
-                voteCountGte = arg(6)
+                sortBy = arg(4),
+                withCompanies = arg(5),
+                releaseDateLte = arg(6),
+                voteCountGte = arg(7)
             )
             Response.success(
                 TmdbDiscoverResponse(
@@ -279,15 +282,18 @@ class TmdbMetadataServiceTest {
             )
         }
         coEvery {
-            api.discoverTv(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.discoverTv(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
         } answers {
             tvCalls += TvDiscoverCall(
-                sortBy = arg(3),
-                withCompanies = arg(4),
-                withNetworks = arg(5),
-                firstAirDateLte = arg(6),
-                voteCountGte = arg(7),
-                withStatus = arg(16)
+                sortBy = arg(4),
+                withCompanies = arg(5),
+                withNetworks = arg(6),
+                firstAirDateLte = arg(7),
+                voteCountGte = arg(8),
+                withStatus = arg(17)
             )
             Response.success(
                 TmdbDiscoverResponse(
@@ -351,15 +357,18 @@ class TmdbMetadataServiceTest {
             )
         )
         coEvery {
-            api.discoverTv(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.discoverTv(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
         } answers {
             tvCalls += TvDiscoverCall(
-                sortBy = arg(3),
-                withCompanies = arg(4),
-                withNetworks = arg(5),
-                firstAirDateLte = arg(6),
-                voteCountGte = arg(7),
-                withStatus = arg(16)
+                sortBy = arg(4),
+                withCompanies = arg(5),
+                withNetworks = arg(6),
+                firstAirDateLte = arg(7),
+                voteCountGte = arg(8),
+                withStatus = arg(17)
             )
             Response.success(
                 TmdbDiscoverResponse(
@@ -377,7 +386,10 @@ class TmdbMetadataServiceTest {
             )
         }
         coEvery {
-            api.discoverMovies(any(), any(), any(), any(), any(), any(), any())
+            api.discoverMovies(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
         } throws AssertionError("movie discovery must not run for networks")
 
         val service = TmdbMetadataService(api)
@@ -404,7 +416,10 @@ class TmdbMetadataServiceTest {
     fun `network browse falls back CJK titles to English`() = runTest {
         val api = mockk<TmdbApi>()
         coEvery {
-            api.discoverTv(any(), "tr-TR", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.discoverTv(
+                any(), "tr-TR", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
         } returns Response.success(
             TmdbDiscoverResponse(
                 results = listOf(
@@ -426,7 +441,10 @@ class TmdbMetadataServiceTest {
             )
         )
         coEvery {
-            api.discoverTv(any(), "en", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.discoverTv(
+                any(), "en", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
         } returns Response.success(
             TmdbDiscoverResponse(
                 results = listOf(
