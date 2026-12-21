@@ -480,6 +480,30 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
+    fun resolveCastMemberId(member: MetaCastMember, onResolved: (Int) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val personId = member.tmdbId
+                    ?: tmdbMetadataService.findPersonIdByName(
+                        name = member.name,
+                        language = tmdbSettingsDataStore.settings.first().language
+                    )
+                if (personId != null) {
+                    onResolved(personId)
+                } else {
+                    showMessage(
+                        context.getString(R.string.cast_error_load_details_for, member.name),
+                        isError = true
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showMessage(e.message ?: context.getString(R.string.error_unknown), isError = true)
+            }
+        }
+    }
+
     private fun observeLibraryState() {
         viewModelScope.launch {
             libraryRepository.sourceMode

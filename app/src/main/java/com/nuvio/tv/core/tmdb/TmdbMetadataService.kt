@@ -72,6 +72,22 @@ class TmdbMetadataService(
         return enrichmentCache.entries.firstOrNull { it.key.startsWith(prefix) }?.value?.originalTitle
     }
 
+    suspend fun findPersonIdByName(name: String, language: String = "en"): Int? =
+        withContext(ioDispatcher) {
+            val query = name.trim().takeIf { it.isNotEmpty() } ?: return@withContext null
+            val results = tmdbApi.searchPeople(
+                apiKey = TMDB_API_KEY,
+                query = query,
+                language = normalizeTmdbLanguage(language)
+            ).body()?.results.orEmpty()
+            val normalizedQuery = query.lowercase(Locale.ROOT)
+
+            results.firstOrNull { result ->
+                result.name?.trim()?.lowercase(Locale.ROOT) == normalizedQuery ||
+                    result.originalName?.trim()?.lowercase(Locale.ROOT) == normalizedQuery
+            }?.id ?: results.singleOrNull()?.id
+        }
+
     suspend fun fetchEnrichment(
         tmdbId: String,
         contentType: ContentType,

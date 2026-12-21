@@ -229,6 +229,14 @@ interface TmdbApi {
         @Query("page") page: Int = 1
     ): Response<TmdbCompanySearchResponse>
 
+    @GET("search/person")
+    suspend fun searchPeople(
+        @Query("api_key") apiKey: String,
+        @Query("query") query: String,
+        @Query("language") language: String? = null,
+        @Query("page") page: Int = 1
+    ): Response<TmdbPersonSearchResponse>
+
     @GET("search/collection")
     suspend fun searchCollections(
         @Query("api_key") apiKey: String,
@@ -699,6 +707,18 @@ data class TmdbRecommendationResult(
 )
 
 // ── Person / Cast Detail DTOs ──
+
+@JsonClass(generateAdapter = true)
+data class TmdbPersonSearchResponse(
+    @Json(name = "results") val results: List<TmdbPersonSearchResult>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class TmdbPersonSearchResult(
+    @Json(name = "id") val id: Int,
+    @Json(name = "name") val name: String? = null,
+    @Json(name = "original_name") val originalName: String? = null
+)
 
 @JsonClass(generateAdapter = true)
 data class TmdbPersonResponse(

@@ -23,6 +23,8 @@ import com.nuvio.tv.data.remote.api.TmdbNetworkDetailsResponse
 import com.nuvio.tv.data.remote.api.TmdbPersonCreditCast
 import com.nuvio.tv.data.remote.api.TmdbPersonCreditsResponse
 import com.nuvio.tv.data.remote.api.TmdbPersonResponse
+import com.nuvio.tv.data.remote.api.TmdbPersonSearchResponse
+import com.nuvio.tv.data.remote.api.TmdbPersonSearchResult
 import com.nuvio.tv.data.remote.api.TmdbSeasonResponse
 import com.nuvio.tv.data.remote.api.TmdbTvContentRatingsResponse
 import com.nuvio.tv.data.remote.api.TmdbVideosResponse
@@ -49,6 +51,40 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TmdbMetadataServiceTest {
+
+    @Test
+    fun `findPersonIdByName matches name from TMDB search results`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.searchPeople(any(), "Atsuko Tanaka", "en-US", 1) } returns Response.success(
+            TmdbPersonSearchResponse(
+                results = listOf(
+                    TmdbPersonSearchResult(id = 101, name = "Other Person"),
+                    TmdbPersonSearchResult(id = 500, name = "Atsuko Tanaka")
+                )
+            )
+        )
+
+        val service = TmdbMetadataService(api)
+
+        assertEquals(500, service.findPersonIdByName("Atsuko Tanaka", "en-US"))
+    }
+
+    @Test
+    fun `findPersonIdByName avoids choosing between ambiguous unmatched results`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.searchPeople(any(), "Unknown Person", "en-US", 1) } returns Response.success(
+            TmdbPersonSearchResponse(
+                results = listOf(
+                    TmdbPersonSearchResult(id = 101, name = "Person One"),
+                    TmdbPersonSearchResult(id = 102, name = "Person Two")
+                )
+            )
+        )
+
+        val service = TmdbMetadataService(api)
+
+        assertNull(service.findPersonIdByName("Unknown Person", "en-US"))
+    }
 
     @Test
     fun `fetchEnrichment maps tmdb ids onto production and network companies`() = runTest {
