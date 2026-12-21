@@ -211,6 +211,7 @@ class FolderDetailViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.hideWatchedContent.collectLatest { enabled ->
                 if (!enabled) {
+                    _uiState.update { it.copy(hideWatchedContent = false) }
                     loadFolder()
                     return@collectLatest
                 }
@@ -966,10 +967,23 @@ class FolderDetailViewModel @Inject constructor(
                                 result.data.items
                             }
                             val mergedRow = currentRow.mergeCatalogPage(result.data, incomingFiltered)
+                            val currentTab = s.tabs.getOrNull(tabIndex)
+                            val sourceItems = ((currentTab?.sourceCatalogItems ?: emptyList()) + mergedRow.items)
+                                .distinctBy { item -> "${item.apiType}:${item.id}" }
+                            val visibleItems = if (s.hideWatchedContent) {
+                                sourceItems.filterNot { item ->
+                                    s.movieWatchedStatus[
+                                        com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
+                                    ] == true
+                                }
+                            } else {
+                                sourceItems
+                            }
 
                             val tabs = s.tabs.toMutableList()
                             tabs[tabIndex] = tabs[tabIndex].copy(
-                                catalogRow = mergedRow.copy(isLoading = false)
+                                sourceCatalogItems = sourceItems,
+                                catalogRow = mergedRow.copy(items = visibleItems, isLoading = false)
                             )
                             s.copy(tabs = tabs)
                         }
@@ -1125,7 +1139,31 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) {
+                                val currentTab = tabs[tabIndex]
+                                val sourceItems = ((currentTab.sourceCatalogItems ?: emptyList()) + row.items)
+                                    .distinctBy { item -> "${item.apiType}:${item.id}" }
+                                val visibleItems = if (s.hideWatchedContent) {
+                                    sourceItems.filterNot { item ->
+                                        s.movieWatchedStatus[
+                                            com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
+                                        ] == true
+                                    }
+                                } else sourceItems
+                                tabs[tabIndex] = currentTab.copy(
+                                    sourceCatalogItems = sourceItems,
+                                    catalogRow = row.copy(
+                                        items = visibleItems.withCustomPosterUrls(
+                                            com.nuvio.tv.core.poster.patternForScreen(
+                                                posterPattern,
+                                                com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS,
+                                                enabledScreens
+                                            )
+                                        )
+                                    ),
+                                    isLoading = false
+                                )
+                            }
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()
@@ -1188,7 +1226,31 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) {
+                                val currentTab = tabs[tabIndex]
+                                val sourceItems = ((currentTab.sourceCatalogItems ?: emptyList()) + row.items)
+                                    .distinctBy { item -> "${item.apiType}:${item.id}" }
+                                val visibleItems = if (s.hideWatchedContent) {
+                                    sourceItems.filterNot { item ->
+                                        s.movieWatchedStatus[
+                                            com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
+                                        ] == true
+                                    }
+                                } else sourceItems
+                                tabs[tabIndex] = currentTab.copy(
+                                    sourceCatalogItems = sourceItems,
+                                    catalogRow = row.copy(
+                                        items = visibleItems.withCustomPosterUrls(
+                                            com.nuvio.tv.core.poster.patternForScreen(
+                                                posterPattern,
+                                                com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS,
+                                                enabledScreens
+                                            )
+                                        )
+                                    ),
+                                    isLoading = false
+                                )
+                            }
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()
