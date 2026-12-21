@@ -217,6 +217,14 @@ private fun CastDetailContent(
             hideWatchedContent && it.id in watchedSeriesIds
         }.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
     }
+    val visibleMoreLikeThis = remember(moreLikeThis, hideWatchedContent, watchedMovieIds, watchedSeriesIds) {
+        moreLikeThis.filterNot { item ->
+            hideWatchedContent && (
+                if (item.apiType == "movie") item.id in watchedMovieIds
+                else item.id in watchedSeriesIds
+            )
+        }.take(30)
+    }
     val showFilmographyFilter = movieCredits.isNotEmpty() && seriesCredits.isNotEmpty()
     var filmographyFilter by rememberSaveable(person.tmdbId) { mutableStateOf(FilmographyFilter.ALL) }
     val filterTabFocusRequesters = remember { FilmographyFilter.entries.associateWith { FocusRequester() } }
@@ -364,19 +372,14 @@ private fun CastDetailContent(
                     }
                 }
                 AnimatedVisibility(
-                    visible = moreLikeThis.isNotEmpty() && !isBiographyExpanded,
+                    visible = visibleMoreLikeThis.isNotEmpty() && !isBiographyExpanded,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically()
                 ) {
                     Column {
-                        SectionHeader(title = "More Like This", count = moreLikeThis.size.coerceAtMost(30))
+                        SectionHeader(title = "More Like This", count = visibleMoreLikeThis.size)
                         FilmographyRow(
-                            credits = moreLikeThis.filterNot { item ->
-                                hideWatchedContent && (
-                                    if (item.apiType == "movie") item.id in watchedMovieIds
-                                    else item.id in watchedSeriesIds
-                                )
-                            }.take(30),
+                            credits = visibleMoreLikeThis,
                             posterCardStyle = filmographyPosterStyle,
                             firstItemFocusRequester = firstPosterFocusRequester,
                             hasRequestedInitialFocus = hasRequestedInitialFocus,

@@ -90,7 +90,7 @@ class RatingViewModel @Inject constructor(
                         TrackingMediaKind.SHOW, TrackingMediaKind.ANIME -> "series"
                     }
                     val now = System.currentTimeMillis()
-                    if (media.kind == TrackingMediaKind.MOVIE) {
+                    if (media.kind == TrackingMediaKind.MOVIE && shouldSyncHistory) {
                         watchProgressRepository.markAsCompleted(
                             WatchProgress(
                                 contentId = contentId,

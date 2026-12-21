@@ -1209,7 +1209,8 @@ class MetaDetailsViewModel @Inject constructor(
         if (imdbId != null && imdbId == parentalGuideImdbId) return
         parentalGuideJob?.cancel()
         parentalGuideImdbId = imdbId
-        val enabled = imdbId != null
+        val enabled = imdbId != null &&
+            playerSettingsDataStore.playerSettings.first().parentalGuideEnabled
         _uiState.update { it.copy(parentalGuide = emptyList(), parentalGuidePending = enabled) }
         if (!enabled) return
         parentalGuideJob = viewModelScope.launch {
