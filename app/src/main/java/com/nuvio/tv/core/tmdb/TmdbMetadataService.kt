@@ -1491,7 +1491,7 @@ class TmdbMetadataService(
     ): List<MetaPreview> {
         val seenMovieIds = mutableSetOf<Int>()
         return cast
-            .filter { it.mediaType == "movie" && it.posterPath != null }
+            .filter { it.mediaType == "movie" }
             .sortedByDescending { it.voteAverage ?: 0.0 }
             .mapNotNull { credit ->
                 if (!seenMovieIds.add(credit.id)) return@mapNotNull null
@@ -1525,7 +1525,7 @@ class TmdbMetadataService(
     ): List<MetaPreview> {
         val seenMovieIds = mutableSetOf<Int>()
         return crew
-            .filter { it.mediaType == "movie" && it.posterPath != null }
+            .filter { it.mediaType == "movie" }
             .sortedByDescending { it.voteAverage ?: 0.0 }
             .mapNotNull { credit ->
                 if (!seenMovieIds.add(credit.id)) return@mapNotNull null
@@ -1559,7 +1559,7 @@ class TmdbMetadataService(
     ): List<MetaPreview> {
         val seenTvIds = mutableSetOf<Int>()
         return cast
-            .filter { it.mediaType == "tv" && it.posterPath != null && !it.isTalkShowGuestAppearance() }
+            .filter { it.mediaType == "tv" && !it.isTalkShowGuestAppearance() }
             .sortedByDescending { it.voteAverage ?: 0.0 }
             .mapNotNull { credit ->
                 if (!seenTvIds.add(credit.id)) return@mapNotNull null
@@ -1593,7 +1593,7 @@ class TmdbMetadataService(
     ): List<MetaPreview> {
         val seenTvIds = mutableSetOf<Int>()
         return crew
-            .filter { it.mediaType == "tv" && it.posterPath != null }
+            .filter { it.mediaType == "tv" }
             .sortedByDescending { it.voteAverage ?: 0.0 }
             .mapNotNull { credit ->
                 if (!seenTvIds.add(credit.id)) return@mapNotNull null

@@ -911,6 +911,40 @@ class TmdbMetadataServiceTest {
     }
 
     @Test
+    fun `fetchPersonDetail keeps movie and series credits without poster images`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getPersonDetails(700, any(), "en") } returns Response.success(
+            TmdbPersonResponse(id = 700, name = "Alex Example", knownForDepartment = "Acting")
+        )
+        coEvery { api.getPersonCombinedCredits(700, any(), "en") } returns Response.success(
+            TmdbPersonCreditsResponse(
+                cast = listOf(
+                    TmdbPersonCreditCast(id = 1, title = "Posterless Movie", mediaType = "movie"),
+                    TmdbPersonCreditCast(id = 2, name = "Posterless Series", mediaType = "tv")
+                ),
+                crew = listOf(
+                    TmdbPersonCreditCrew(id = 3, title = "Crew Movie", mediaType = "movie", job = "Director"),
+                    TmdbPersonCreditCrew(id = 4, name = "Crew Series", mediaType = "tv", job = "Creator")
+                )
+            )
+        )
+
+        val detail = TmdbMetadataService(api).fetchPersonDetail(personId = 700, language = "en")
+
+        assertNotNull(detail)
+        assertEquals(
+            setOf("Posterless Movie", "Crew Movie"),
+            detail?.movieCredits?.map { it.name }?.toSet()
+        )
+        assertEquals(
+            setOf("Posterless Series", "Crew Series"),
+            detail?.tvCredits?.map { it.name }?.toSet()
+        )
+        assertTrue(detail?.movieCredits?.all { it.poster == null } == true)
+        assertTrue(detail?.tvCredits?.all { it.poster == null } == true)
+    }
+
+    @Test
     fun `fetchMovieCollection falls back CJK titles to English`() = runTest {
         val api = mockk<TmdbApi>()
         coEvery { api.getCollectionDetails(10, any(), "tr-TR") } returns Response.success(
