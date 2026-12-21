@@ -1194,6 +1194,18 @@ class MetaDetailsViewModel @Inject constructor(
     private suspend fun loadParentalGuide(meta: Meta) {
         val imdbId = meta.id.split(":").firstOrNull()?.takeIf { it.startsWith("tt") }
             ?: meta.imdbId?.takeIf { it.startsWith("tt") }
+            ?: run {
+                val tmdbId = meta.id.substringAfter("tmdb:", missingDelimiterValue = "")
+                    .substringBefore(":")
+                    .trim()
+                if (tmdbId.isNotBlank()) {
+                    val numericId = tmdbId.toIntOrNull()
+                    if (numericId != null) {
+                        tmdbService.tmdbToImdb(numericId, meta.apiType)
+                            ?.takeIf { it.startsWith("tt") }
+                    } else null
+                } else null
+            }
         if (imdbId != null && imdbId == parentalGuideImdbId) return
         parentalGuideJob?.cancel()
         parentalGuideImdbId = imdbId

@@ -7,6 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
+import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.domain.model.PersonDetail
+import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +20,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private fun castReleaseYearSortKey(releaseInfo: String?): Int =
+    releaseInfo?.substringAfter("(", missingDelimiterValue = "")
+        ?.substringBefore(")", missingDelimiterValue = "")
+        ?.take(4)
+        ?.toIntOrNull()
+        ?: releaseInfo?.take(4)?.toIntOrNull()
+        ?: 0
 
 @HiltViewModel
 class CastDetailViewModel @Inject constructor(
@@ -70,6 +81,36 @@ class CastDetailViewModel @Inject constructor(
         }
     }
 
+    private suspend fun fetchPersonMoreLikeThis(detail: PersonDetail): List<MetaPreview> {
+        val language = tmdbSettingsDataStore.settings.first().language
+        val candidates = buildList {
+            detail.movieCredits.sortedByDescending { castReleaseYearSortKey(it.releaseInfo) }
+                .take(2).forEach { add(it to ContentType.MOVIE) }
+            detail.tvCredits.sortedByDescending { castReleaseYearSortKey(it.releaseInfo) }
+                .take(2).forEach { add(it to ContentType.TV) }
+        }
+        val recommendationIds = mutableSetOf<String>()
+        val recommendations = mutableListOf<MetaPreview>()
+        val personCreditIds = (detail.movieCredits + detail.tvCredits).map { it.id }.toSet()
+        for ((credit, mediaType) in candidates) {
+            val tmdbId = credit.id.substringAfter("tmdb:", missingDelimiterValue = "")
+                .substringBefore(":")
+                .trim()
+                .takeIf(String::isNotBlank)
+                ?: continue
+            val items = runCatching {
+                tmdbMetadataService.fetchMoreLikeThis(tmdbId, mediaType, language)
+            }.getOrDefault(emptyList())
+            for (item in items) {
+                if (item.id in personCreditIds || item.id in recommendationIds) continue
+                recommendationIds += item.id
+                recommendations += item
+                if (recommendations.size >= 30) return recommendations
+            }
+        }
+        return recommendations
+    }
+
     fun retry() {
         _uiState.value = CastDetailUiState.Loading
         loadPersonDetail()
@@ -93,7 +134,8 @@ class CastDetailViewModel @Inject constructor(
                             tvCredits = detail.tvCredits.withCustomPosterUrls(effectivePattern)
                         )
                     } else detail
-                    _uiState.value = CastDetailUiState.Success(overlaidDetail)
+                    val moreLikeThis = fetchPersonMoreLikeThis(overlaidDetail)
+                    _uiState.value = CastDetailUiState.Success(overlaidDetail, moreLikeThis)
                 } else {
                     _uiState.value = CastDetailUiState.Error(
                         context.getString(R.string.cast_error_load_details_for, personName)

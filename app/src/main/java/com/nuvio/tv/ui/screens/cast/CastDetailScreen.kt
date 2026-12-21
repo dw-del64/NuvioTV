@@ -150,6 +150,7 @@ fun CastDetailScreen(
                 is CastDetailUiState.Success -> {
                     CastDetailContent(
                         person = state.personDetail,
+                        moreLikeThis = state.moreLikeThis,
                         isBiographyExpanded = isBiographyExpanded,
                         onBiographyExpandedChange = { isBiographyExpanded = it },
                         onNavigateToDetail = onNavigateToDetail,
@@ -182,6 +183,7 @@ fun CastDetailScreen(
 @Composable
 private fun CastDetailContent(
     person: PersonDetail,
+    moreLikeThis: List<MetaPreview> = emptyList(),
     isBiographyExpanded: Boolean,
     onBiographyExpandedChange: (Boolean) -> Unit,
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
@@ -362,14 +364,19 @@ private fun CastDetailContent(
                     }
                 }
                 AnimatedVisibility(
-                    visible = allCredits.size > 1 && !isBiographyExpanded,
+                    visible = moreLikeThis.isNotEmpty() && !isBiographyExpanded,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically()
                 ) {
                     Column {
-                        SectionHeader(title = "More Like This", count = allCredits.size.coerceAtMost(30))
+                        SectionHeader(title = "More Like This", count = moreLikeThis.size.coerceAtMost(30))
                         FilmographyRow(
-                            credits = allCredits.take(30),
+                            credits = moreLikeThis.filterNot { item ->
+                                hideWatchedContent && (
+                                    if (item.apiType == "movie") item.id in watchedMovieIds
+                                    else item.id in watchedSeriesIds
+                                )
+                            }.take(30),
                             posterCardStyle = filmographyPosterStyle,
                             firstItemFocusRequester = firstPosterFocusRequester,
                             hasRequestedInitialFocus = hasRequestedInitialFocus,

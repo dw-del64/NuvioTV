@@ -15,6 +15,7 @@ import com.nuvio.tv.core.tracking.TrackingRatings
 import com.nuvio.tv.core.tracking.TrackingMediaKind
 import com.nuvio.tv.core.tracking.TrackingHistoryItem
 import com.nuvio.tv.core.tracking.TrackingHistoryWriterRegistry
+import com.nuvio.tv.core.tracking.TrackingProviderRegistry
 import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.WatchProgress
@@ -37,7 +38,7 @@ data class UserRatingState(val rating: Int? = null) {
         get() = true
 }
 
-data class RatingResult(val saved: Boolean, val removed: Boolean)
+data class RatingResult(val saved: Boolean, val removed: Boolean, val syncFailed: Boolean = false)
 
 @HiltViewModel
 class RatingViewModel @Inject constructor(
@@ -46,7 +47,8 @@ class RatingViewModel @Inject constructor(
     private val watchProgressRepository: WatchProgressRepository,
     private val libraryRepository: LibraryRepository,
     private val historyWriters: TrackingHistoryWriterRegistry,
-    private val profileManager: com.nuvio.tv.core.profile.ProfileManager
+    private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
+    private val trackingProviders: TrackingProviderRegistry
 ) : ViewModel() {
     private val _results = MutableSharedFlow<RatingResult>(extraBufferCapacity = 1)
     val results: SharedFlow<RatingResult> = _results.asSharedFlow()
@@ -59,10 +61,18 @@ class RatingViewModel @Inject constructor(
         rating: Int?
     ) {
         viewModelScope.launch {
-            val saved = try {
-                ratings.rate(media, rating)
+            var saved = false
+            var syncFailed = false
+            try {
+                saved = runCatching { ratings.rate(media, rating); true }.getOrDefault(false)
                 if (rating != null) {
-                    trackingRatings.rate(media, rating)
+                    val ratingSource = trackingRatings.source.value
+                    if (ratingSource != null && trackingProviders.isAuthenticated(ratingSource)) {
+                        val ratingSynced = runCatching {
+                            trackingRatings.rate(media, rating)
+                        }.getOrDefault(false)
+                        if (!ratingSynced) syncFailed = true
+                    }
                     val contentId = media.catalog?.contentId
                         ?: media.ids.imdb
                         ?: media.ids.tmdb?.toString()
@@ -110,20 +120,23 @@ class RatingViewModel @Inject constructor(
                         libraryRepository.toggleDefault(input)
                     }
                     if (media.kind == TrackingMediaKind.MOVIE) {
-                        val source = trackingRatings.source.value
-                        if (source != null) {
-                            historyWriters.writer(source)?.addToHistory(
-                                profileManager.activeProfileId.value,
-                                listOf(TrackingHistoryItem(media = media, watchedAtEpochMs = now))
-                            )
+                        val activeProfileId = profileManager.activeProfileId.value
+                        for (writer in historyWriters.writers()) {
+                            if (!trackingProviders.isAuthenticated(writer.providerId)) continue
+                            val result = runCatching {
+                                writer.addToHistory(
+                                    activeProfileId,
+                                    listOf(TrackingHistoryItem(media = media, watchedAtEpochMs = now))
+                                )
+                            }.getOrDefault(com.nuvio.tv.core.tracking.TrackingMutationResult(attemptedCount = 1, notFoundCount = 1))
+                            if (!result.isComplete) syncFailed = true
                         }
                     }
                 }
-                true
             } catch (_: Throwable) {
-                false
+                syncFailed = true
             }
-            _results.emit(RatingResult(saved = saved, removed = rating == null))
+            _results.emit(RatingResult(saved = saved, removed = rating == null, syncFailed = syncFailed))
         }
     }
 }

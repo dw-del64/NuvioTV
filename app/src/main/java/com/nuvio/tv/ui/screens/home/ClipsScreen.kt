@@ -47,6 +47,8 @@ private data class ClipCandidate(
     val addonBaseUrl: String
 )
 
+private val globallyPlayedClipIds = mutableSetOf<String>()
+
 private fun isYouTubeTrailerUrl(url: String): Boolean =
     url.contains("youtube.com", ignoreCase = true) || url.contains("youtu.be", ignoreCase = true)
 
@@ -58,8 +60,9 @@ fun ClipsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val watchedSeriesIds by viewModel.fullyWatchedSeriesIds.fullyWatchedSeriesIds.collectAsState()
     var candidateIndex by remember { mutableIntStateOf(0) }
-    val playedClipIds = remember { mutableStateOf(mutableSetOf<String>()) }
-    val candidates = remember(uiState.catalogRows, uiState.movieWatchedStatus, watchedSeriesIds) {
+    var playedClipRevision by remember { mutableIntStateOf(0) }
+    val playedClipIds = remember { mutableStateOf(globallyPlayedClipIds) }
+    val allCandidates = remember(uiState.catalogRows, uiState.movieWatchedStatus, watchedSeriesIds) {
         uiState.catalogRows.asSequence()
             .flatMap { row -> row.items.asSequence().map { row to it } }
             .filterNot { (_, item) ->
@@ -84,10 +87,16 @@ fun ClipsScreen(
             .shuffled(Random(System.currentTimeMillis()))
             .toList()
     }
+    val candidates = remember(allCandidates, playedClipRevision) {
+        allCandidates.filterNot { candidate ->
+            candidate.item.id in globallyPlayedClipIds
+        }.ifEmpty { allCandidates }
+    }
     val candidate = candidates.getOrNull(candidateIndex)
     fun advanceClip() {
         if (candidates.isEmpty()) return
         candidate?.item?.id?.let(playedClipIds.value::add)
+        playedClipRevision++
         val available = candidates.indices.filter { index ->
             candidates[index].item.id !in playedClipIds.value
         }
@@ -108,6 +117,14 @@ fun ClipsScreen(
 
     LaunchedEffect(candidates.map { it.item.id to it.item.apiType }) {
         candidateIndex = 0
+    }
+    LaunchedEffect(allCandidates, playedClipRevision) {
+        if (allCandidates.isNotEmpty() &&
+            allCandidates.none { candidate -> candidate.item.id !in globallyPlayedClipIds }
+        ) {
+            globallyPlayedClipIds.clear()
+            playedClipRevision++
+        }
     }
     LaunchedEffect(candidate?.item?.id) {
         candidate?.item?.id?.let(playedClipIds.value::add)

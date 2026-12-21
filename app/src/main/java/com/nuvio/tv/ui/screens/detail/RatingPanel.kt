@@ -131,7 +131,7 @@ internal fun RatingPanel(
         starsFocusRequester.requestFocusAfterFrames()
         viewModel.results.collect { result ->
             saving = false
-            if (result.saved) onFinished() else saveFailed = true
+            if (result.saved && !result.syncFailed) onFinished() else saveFailed = true
         }
     }
 
