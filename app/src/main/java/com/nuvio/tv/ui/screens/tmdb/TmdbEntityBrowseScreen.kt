@@ -88,6 +88,7 @@ import com.nuvio.tv.ui.components.PosterCardDefaults
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 
 @Composable
 fun TmdbEntityBrowseScreen(
@@ -528,6 +529,19 @@ private fun EntityRailRow(
         if (!focused) {
             // One more attempt after layout settles (common after column rail scroll).
             restoreFocusRequester.requestFocusAfterFrames(frames = 3)
+        }
+    }
+
+    LaunchedEffect(
+        rail.mediaType,
+        rail.railType,
+        rail.items.size,
+        rail.hasMore,
+        rail.isLoading
+    ) {
+        if (rail.items.isEmpty() && rail.hasMore && !rail.isLoading) {
+            delay(80)
+            onLoadMore(rail.mediaType, rail.railType)
         }
     }
 
